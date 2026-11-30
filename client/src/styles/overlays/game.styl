@@ -208,6 +208,100 @@
             right: 31.25dvw;
         }
 
+        &-missile-warning {
+            position: absolute;
+            top: 18%;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 3;
+            pointer-events: none;
+            color: rgb(255, 70, 60);
+            font-family: monospace;
+            font-size: 0.95rem;
+            letter-spacing: 0.22em;
+            text-shadow: 0 0 6px rgba(0, 0, 0, 0.9);
+            animation: hud-missile-warning-pulse 0.55s ease-in-out infinite;
+
+            &[hidden] {
+                display: none;
+            }
+        }
+
+        &-combat-feedback {
+            position: absolute;
+            top: 22.5%;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 3;
+            pointer-events: none;
+            color: rgb(120, 220, 255);
+            font-family: monospace;
+            font-size: 0.78rem;
+            letter-spacing: 0.18em;
+            text-shadow: 0 0 6px rgba(0, 0, 0, 0.9);
+
+            &[hidden] {
+                display: none;
+            }
+        }
+
+        &-countermeasures {
+            position: absolute;
+            right: @css{ min(3.5dvw, 3.5dvh) };
+            bottom: @css{ min(3.5dvw, 3.5dvh) };
+            z-index: 2;
+            pointer-events: none;
+            display: flex;
+            align-items: center;
+            gap: 0.45rem;
+            box-sizing: border-box;
+            min-width: 6.5rem;
+            padding: 0.4rem 0.7rem 0.35rem;
+            background: url("/assets/borders/border-09.png") center / 100% 100% no-repeat;
+            color: rgb(0, 255, 0);
+            font-family: monospace;
+
+            .cm-label {
+                font-size: 0.62rem;
+                letter-spacing: 0.12em;
+                text-shadow: 0 0 4px rgba(0, 0, 0, 0.85);
+            }
+
+            .cm-charges {
+                font-size: 1rem;
+                letter-spacing: 0.04em;
+                text-shadow: 0 0 4px rgba(0, 0, 0, 0.85);
+            }
+
+            .cm-hotkey {
+                margin-left: auto;
+                padding: 0.1rem 0.28rem;
+                border: 1px solid rgba(0, 255, 0, 0.45);
+                background: rgba(0, 0, 0, 0.4);
+                font-size: 0.55rem;
+                letter-spacing: 0.08em;
+            }
+
+            .cm-cooldown {
+                position: absolute;
+                left: 12%;
+                right: 12%;
+                bottom: 0.2rem;
+                height: 2px;
+                transform-origin: left center;
+                transform: scaleX(0);
+                background: rgb(255, 170, 60);
+            }
+
+            &.cooling .cm-charges {
+                color: rgb(255, 170, 60);
+            }
+
+            &.empty .cm-charges {
+                color: rgb(255, 90, 70);
+            }
+        }
+
         &-locked-targets {
             position: absolute;
             top: @css{ min(2.5dvw, 2.5dvh) };
@@ -1494,6 +1588,15 @@
     }
     100% {
         filter: brightness(1);
+    }
+}
+
+@keyframes hud-missile-warning-pulse {
+    0%, 100% {
+        opacity: 0.4;
+    }
+    50% {
+        opacity: 1;
     }
 }
 

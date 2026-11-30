@@ -45,6 +45,8 @@ export default class Player {
         // True after the player engages OrbitControls until Recentre.
         this.userOrbitActive = false;
 
+        this.countermeasureKeyHeld = false;
+
         this.setMode();
     }
 
@@ -220,6 +222,16 @@ export default class Player {
             }
         }
         this.vehicle.mesh.userData.object.controls.changing = changing;
+
+        // Edge-triggered decoy deploy (C). Shared game-core countermeasure path.
+        const cmPressed = l.scenograph.controls.keyboard.pressed( 'C' );
+        if ( cmPressed && ! this.countermeasureKeyHeld ) {
+            const actor = this.vehicle.mesh.userData.actor;
+            if ( actor && typeof actor.deployCountermeasure === 'function' ) {
+                actor.deployCountermeasure();
+            }
+        }
+        this.countermeasureKeyHeld = cmPressed;
 
     }
 

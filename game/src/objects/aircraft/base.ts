@@ -8,6 +8,8 @@
 import { normaliseSpeedDelta, easeOutExpo, easeInQuad, easeInOutExpo } from '../../helpers';
 import Inventory from '../../items/inventory';
 import { drainIntoCapacitor, totalCharge } from '../../items/langeniumCrystal';
+import { emitCombatEvent } from '../../combat/events';
+import { combatantDisplayName } from '../../combat/naming';
 
 export default class BaseAircraft {
     public mesh;
@@ -143,6 +145,13 @@ export default class BaseAircraft {
             this.score.deaths += 1;
             originMesh.userData.object.score.kills += 1;
 
+            const victimName = combatantDisplayName( this.mesh );
+            const killerName = combatantDisplayName( originMesh );
+            emitCombatEvent( 'aircraft_destroyed', {
+                name: victimName,
+                killerName,
+            } );
+
             this.airSpeed = 0;
             this.verticalSpeed = 0;
             this.capacitor = 1;
@@ -153,6 +162,9 @@ export default class BaseAircraft {
             this.controls.moveDown = false;
             this.controls.moveLeft = false;
             this.controls.moveRight = false;
+            if ( this.mesh.userData.actor && this.mesh.userData.actor.countermeasures ) {
+                this.mesh.userData.actor.countermeasures.resetCharges();
+            }
 
             const active = l.scenograph.actors.player;
             const playerDown = active
@@ -168,11 +180,19 @@ export default class BaseAircraft {
                 this.respawning = false;
 
                 if ( playerDown && l.scenograph.hangar && l.mode !== 'home' ) {
+                    emitCombatEvent( 'aircraft_respawned', {
+                        name: victimName,
+                        location: 'hangar',
+                    } );
                     l.scenograph.hangar.enterHangar();
                     return;
                 }
 
                 this.respawnAtStart();
+                emitCombatEvent( 'aircraft_respawned', {
+                    name: victimName,
+                    location: 'start',
+                } );
             }, 3000 );
 
         }

@@ -18,6 +18,9 @@ import {
     clearHullMeter,
     syncHullMeter,
 } from '@/scenograph/overlays/hull_integrity.js';
+import { missilesTargeting } from '#/game/src/combat/threats';
+import { drainCombatEvents } from '#/game/src/combat/events';
+import { appendCombatEventsToLog } from '@/ui/combat_log.js';
 
 /**
  * Vendor libs and base class.
@@ -57,6 +60,18 @@ export default class HeadsUpDisplay {
         const lockedTargetTemplate = document.querySelector( '#templates #hud_locked_target' );
         this.lockedTargetTemplate = lockedTargetTemplate
             ? lockedTargetTemplate.content.firstElementChild
+            : null;
+
+        this.missileWarningElement = this.container.querySelector( '#hud-missile-warning' );
+        this.combatFeedbackElement = this.container.querySelector( '#hud-combat-feedback' );
+        this.combatFeedbackUntil = 0;
+        this.combatFeedbackPriority = 0;
+        this.countermeasuresElement = this.container.querySelector( '#hud-countermeasures' );
+        this.cmChargesElement = this.countermeasuresElement
+            ? this.countermeasuresElement.querySelector( '.cm-charges' )
+            : null;
+        this.cmCooldownElement = this.countermeasuresElement
+            ? this.countermeasuresElement.querySelector( '.cm-cooldown' )
             : null;
 
         this.capacitorPanel = this.container.querySelector( '#hud-capacitor-panel' );
@@ -529,6 +544,12 @@ export default class HeadsUpDisplay {
         l.scenograph.overlays.hud.syncCompactLayout();
 
         let hud = l.scenograph.overlays.hud;
+        // Drain combat → log even when instruments have no ship (death / hangar).
+        const now = ( l.current_scene && l.current_scene.stats )
+            ? l.current_scene.stats.currentTime
+            : Date.now();
+        hud.consumeCombatEvents( now );
+
         let ship = hud.getPlayerShip();
         if ( ! ship ) {
             return;
@@ -557,6 +578,7 @@ export default class HeadsUpDisplay {
             hud.previousPlayerHitPoints
         );
         hud.syncLockedTargets();
+        hud.syncDefenceStatus();
 
         let charge = Math.max( 0, Math.min( 1, ship.capacitor ) );
         let chargePct = Math.round( charge * 100 );
@@ -625,6 +647,113 @@ export default class HeadsUpDisplay {
         }
         hud.afterburnerLamp.classList.toggle( 'on', afterburning );
         hud.syncAfterburnerControls( ship );
+    }
+
+    /**
+     * Show a short combat toast. Higher priority replaces lower.
+     * Priorities: diverted(3) > intercepted(2) > deployed(1)
+     */
+    showCombatFeedback( message, priority, durationMs, now ) {
+        if ( ! this.combatFeedbackElement ) {
+            return;
+        }
+        if ( now < this.combatFeedbackUntil && priority < this.combatFeedbackPriority ) {
+            return;
+        }
+        this.combatFeedbackElement.textContent = message;
+        this.combatFeedbackElement.hidden = false;
+        this.combatFeedbackElement.dataset.kind = message;
+        this.combatFeedbackUntil = now + durationMs;
+        this.combatFeedbackPriority = priority;
+    }
+
+    consumeCombatEvents( now ) {
+        const events = drainCombatEvents();
+        appendCombatEventsToLog( events );
+
+        for ( let i = 0; i < events.length; i++ ) {
+            const event = events[ i ];
+            if ( event.type === 'missile_diverted' ) {
+                this.showCombatFeedback( 'MISSILE DIVERTED', 3, 1800, now );
+            }
+            else if ( event.type === 'decoy_intercepted' ) {
+                this.showCombatFeedback( 'DECOY HIT', 2, 1400, now );
+            }
+            else if ( event.type === 'countermeasure_deployed' ) {
+                const diverted = event.payload && event.payload.diverted
+                    ? Number( event.payload.diverted )
+                    : 0;
+                // Only announce deploy when nothing was diverted — otherwise DIVERTED wins.
+                if ( diverted <= 0 ) {
+                    this.showCombatFeedback( 'COUNTERMEASURE DEPLOYED', 1, 1200, now );
+                }
+            }
+        }
+
+        if ( this.combatFeedbackElement && now >= this.combatFeedbackUntil ) {
+            this.combatFeedbackElement.hidden = true;
+            this.combatFeedbackPriority = 0;
+        }
+    }
+
+    /**
+     * Missile inbound warning + countermeasure charge / cooldown readout.
+     */
+    syncDefenceStatus() {
+        const playerMesh = this.getPlayerMesh();
+        const actor = playerMesh && playerMesh.userData && playerMesh.userData.actor;
+        const active = l.scenograph.objects.projectiles.missile.active || [];
+        const inbound = missilesTargeting( playerMesh, active );
+        const now = l.current_scene.stats.currentTime;
+
+        if ( this.missileWarningElement ) {
+            this.missileWarningElement.hidden = inbound.length === 0;
+            this.missileWarningElement.classList.toggle( 'active', inbound.length > 0 );
+        }
+
+        // Dev diagnostics: log seeker state when enabled.
+        if (
+            l.config
+            && l.config.settings
+            && l.config.settings.debugCombat
+            && inbound.length > 0
+        ) {
+            const sample = inbound[ 0 ].userData.object;
+            if ( sample && ( ! this._lastCombatDebugAt || now - this._lastCombatDebugAt > 500 ) ) {
+                this._lastCombatDebugAt = now;
+                const seek = sample.getSeekPosition && sample.getSeekPosition();
+                console.debug( '[combat]', {
+                    inbound: inbound.length,
+                    divertedAt: sample.divertedAt || 0,
+                    decoy: sample.decoy ? sample.decoy.id : null,
+                    seek: seek,
+                    speed: sample.speed,
+                } );
+            }
+        }
+
+        if ( ! this.countermeasuresElement || ! actor || ! actor.countermeasures ) {
+            return;
+        }
+
+        const cm = actor.countermeasures;
+        if ( this.cmChargesElement ) {
+            this.cmChargesElement.textContent = String( cm.charges );
+        }
+
+        const remaining = cm.cooldownRemaining( now );
+        const cooling = remaining > 0;
+        this.countermeasuresElement.classList.toggle( 'empty', cm.charges <= 0 );
+        this.countermeasuresElement.classList.toggle( 'cooling', cooling );
+        if ( this.cmCooldownElement ) {
+            if ( cooling ) {
+                const ratio = Math.max( 0, Math.min( 1, remaining / cm.config.cooldownMs ) );
+                this.cmCooldownElement.style.transform = 'scaleX(' + ratio + ')';
+            }
+            else {
+                this.cmCooldownElement.style.transform = 'scaleX(0)';
+            }
+        }
     }
 
     /**

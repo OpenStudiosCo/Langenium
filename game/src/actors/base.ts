@@ -10,6 +10,8 @@ import * as YUKA from 'yuka';
 
 import Scanners from '../systems/scanners.ts';
 import Weapons from '../systems/weapons.ts';
+import Countermeasures from '../systems/countermeasures.ts';
+import { missilesTargeting } from '../combat/threats.ts';
 
 export default class BaseActor {
 
@@ -18,6 +20,7 @@ export default class BaseActor {
     type;
     scanners;
     weapons;
+    countermeasures;
 
     constructor( mesh, scene, type = 'vehicle' ) {
         /**
@@ -45,6 +48,7 @@ export default class BaseActor {
 
             this.scanners = new Scanners( this.entity, this.mesh, scene );
             this.weapons = new Weapons( this.mesh, this.scanners );
+            this.countermeasures = new Countermeasures( this.mesh );
         }
     }
 
@@ -74,6 +78,75 @@ export default class BaseActor {
     animate( delta ) {
         this.scanners.animate( delta );
         this.weapons.animate( delta );
+        this.updateCountermeasures( delta );
+    }
+
+    /**
+     * Expire decoys owned by this aircraft.
+     */
+    updateCountermeasures( delta: number = 1 / 60 ) {
+        if ( ! this.countermeasures ) {
+            return;
+        }
+        const now = ( typeof l !== 'undefined' && l.current_scene && l.current_scene.stats )
+            ? l.current_scene.stats.currentTime
+            : performance.now();
+        const active = ( typeof l !== 'undefined' && l.scenograph )
+            ? ( l.scenograph.objects.projectiles.missile.active || [] )
+            : [];
+
+        // Pull any newly in-range hostiles onto living decoys (not only at deploy time).
+        for ( let i = 0; i < this.countermeasures.decoys.length; i++ ) {
+            this.countermeasures.divertNearbyMissiles(
+                this.countermeasures.decoys[ i ],
+                active,
+                now
+            );
+        }
+
+        const expired = this.countermeasures.update( now, delta );
+        for ( let i = 0; i < expired.length; i++ ) {
+            const decoy = expired[ i ];
+            if ( decoy.mesh && typeof l !== 'undefined' && l.scenograph && l.scenograph.objects.projectiles.decoy ) {
+                l.scenograph.objects.projectiles.decoy.disposeDecoy( decoy );
+            }
+        }
+    }
+
+    /**
+     * Incoming missiles currently seeking this mesh.
+     */
+    getIncomingMissiles() {
+        if ( typeof l === 'undefined' || ! l.scenograph || ! l.scenograph.objects ) {
+            return [];
+        }
+        const active = l.scenograph.objects.projectiles.missile.active || [];
+        return missilesTargeting( this.mesh, active );
+    }
+
+    /**
+     * Attempt to deploy a decoy. Shared by player input and AI.
+     *
+     * @returns DeployResult `{ decoy, diverted }` or null.
+     */
+    deployCountermeasure() {
+        if ( ! this.countermeasures ) {
+            return null;
+        }
+        const now = ( typeof l !== 'undefined' && l.current_scene && l.current_scene.stats )
+            ? l.current_scene.stats.currentTime
+            : performance.now();
+        const active = ( typeof l !== 'undefined' && l.scenograph )
+            ? ( l.scenograph.objects.projectiles.missile.active || [] )
+            : [];
+        const result = this.countermeasures.deploy( now, active );
+        if ( result && result.decoy && typeof l !== 'undefined' && l.scenograph && l.scenograph.objects.projectiles.decoy ) {
+            l.scenograph.objects.projectiles.decoy.present( result.decoy );
+            // Late-bind destMesh + catch any missiles that entered range during present().
+            const extra = this.countermeasures.divertNearbyMissiles( result.decoy, active, now );
+            result.diverted += extra;
+        }
+        return result;
     }
 
 }

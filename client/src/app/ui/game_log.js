@@ -124,6 +124,25 @@ export default class GameLog {
     }
 
     /**
+     * Combat feed — compact overlay, Combat / Events / All tabs.
+     */
+    appendCombat( text ) {
+        const trimmed = ( text || '' ).toString().trim();
+        if ( ! trimmed ) {
+            return;
+        }
+
+        this.pushEntry( {
+            channel: 'combat',
+            kind: 'text',
+            plain: trimmed,
+            build: ( row ) => {
+                row.appendChild( document.createTextNode( trimmed ) );
+            },
+        } );
+    }
+
+    /**
      * Item event with icon, bold qty+name, and optional power / suffix.
      *
      * @param {string} verb e.g. Picked up / Deleted / Transferred
@@ -214,7 +233,8 @@ export default class GameLog {
     }
 
     setTab( tab ) {
-        const next = tab === 'messages' || tab === 'all' ? tab : 'events';
+        const allowed = { events: true, combat: true, messages: true, all: true };
+        const next = allowed[ tab ] ? tab : 'events';
         this.activeTab = next;
 
         for ( const button of this.fullTabs ) {
@@ -258,9 +278,17 @@ export default class GameLog {
     }
 
     pushEntry( spec ) {
+        let channel = 'event';
+        if ( spec.channel === 'message' ) {
+            channel = 'message';
+        }
+        else if ( spec.channel === 'combat' ) {
+            channel = 'combat';
+        }
+
         const entry = {
             id: this.nextId++,
-            channel: spec.channel === 'message' ? 'message' : 'event',
+            channel,
             kind: spec.kind,
             plain: spec.plain,
             build: spec.build,
@@ -277,7 +305,7 @@ export default class GameLog {
             return;
         }
 
-        if ( entry.channel === 'event' ) {
+        if ( entry.channel === 'event' || entry.channel === 'combat' ) {
             this.appendRow( this.compactFeed, entry, true );
         }
         if ( this.isFullOpen() && this.matchesTab( entry, this.activeTab ) ) {
@@ -293,7 +321,11 @@ export default class GameLog {
         if ( tab === 'messages' ) {
             return entry.channel === 'message';
         }
-        return entry.channel === 'event';
+        if ( tab === 'combat' ) {
+            return entry.channel === 'combat';
+        }
+        // Events tab includes general session events and combat.
+        return entry.channel === 'event' || entry.channel === 'combat';
     }
 
     renderCompact( force ) {
@@ -303,7 +335,7 @@ export default class GameLog {
         const pin = force || this.stickToBottom;
         this.compactFeed.textContent = '';
         for ( const entry of this.entries ) {
-            if ( entry.channel !== 'event' ) {
+            if ( entry.channel !== 'event' && entry.channel !== 'combat' ) {
                 continue;
             }
             this.appendRow( this.compactFeed, entry, false );

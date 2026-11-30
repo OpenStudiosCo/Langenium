@@ -1,0 +1,70 @@
+/**
+ * Shared threat queries for player HUD and AI defence.
+ */
+
+import { distance, Vec3 } from './vectors';
+
+/**
+ * Pure divert eligibility (no mesh graph) — used by countermeasures and tests.
+ */
+export function missileEligibleForDivert(
+    missilePos: Vec3,
+    decoyPos: Vec3,
+    divertRange: number,
+    seekingDefender: boolean,
+    hostile: boolean
+): boolean {
+    if ( ! seekingDefender || ! hostile ) {
+        return false;
+    }
+    return distance( missilePos, decoyPos ) <= divertRange;
+}
+
+/**
+ * Missiles currently seeking a given aircraft mesh.
+ *
+ * @param targetMesh Aircraft mesh being pursued.
+ * @param activeMissiles Live missile meshes from the projectile registry.
+ */
+export function missilesTargeting( targetMesh, activeMissiles: any[] = [] ): any[] {
+    if ( ! targetMesh || ! activeMissiles || activeMissiles.length === 0 ) {
+        return [];
+    }
+
+    const inbound = [];
+    for ( let i = 0; i < activeMissiles.length; i++ ) {
+        const missile = activeMissiles[ i ];
+        const projectile = missile && missile.userData && missile.userData.object;
+        if ( ! projectile ) {
+            continue;
+        }
+
+        // Prefer guidance original/current seek mesh over stale destMesh.
+        const seekMesh = projectile.getSeekMesh
+            ? projectile.getSeekMesh()
+            : missile.userData.destMesh;
+        if ( seekMesh === targetMesh ) {
+            inbound.push( missile );
+        }
+    }
+    return inbound;
+}
+
+/**
+ * True when a missile was fired by a hostile relative to the defender.
+ */
+export function isHostileMissile( missile, defenderMesh ): boolean {
+    if ( ! missile || ! defenderMesh ) {
+        return false;
+    }
+    const origin = missile.userData && missile.userData.originMesh;
+    const originObject = origin && origin.userData && origin.userData.object;
+    const defenderObject = defenderMesh.userData && defenderMesh.userData.object;
+    if ( ! originObject || ! defenderObject ) {
+        return true;
+    }
+    if ( ! originObject.hasOwnProperty( 'standing' ) || ! defenderObject.hasOwnProperty( 'standing' ) ) {
+        return true;
+    }
+    return originObject.standing !== defenderObject.standing;
+}

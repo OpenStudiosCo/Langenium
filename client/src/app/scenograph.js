@@ -250,6 +250,12 @@ export default class Scenograph {
 
             l.scenograph.entityManager.update( delta );
 
+            // NPC aircraft are moved by YUKA after the animation queue; re-run city
+            // clipping so pirates cannot enter geometry the player is blocked from.
+            if ( l.scenograph.hangar && typeof l.scenograph.hangar.preventCityClip === 'function' ) {
+                l.scenograph.hangar.preventCityClip();
+            }
+
             updateTriggers( currentTime );
 
             updateTweens( currentTime );

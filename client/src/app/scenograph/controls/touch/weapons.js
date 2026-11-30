@@ -41,13 +41,29 @@ export default class WeaponControls {
             l.scenograph.controls.touch.weapons.autoAttack = l.scenograph.controls.touch.weapons.container.querySelector('.switch input').checked;
         };        
 
-        this.container.querySelector('button').onclick = ()=>{
+        const attackButton = this.container.querySelector( 'button.attack-button' )
+            || this.container.querySelector( 'button' );
+        attackButton.onclick = ()=>{
             l.scenograph.controls.touch.weapons.attack = true;
         };
 
-        this.container.querySelector('button').onblur = ()=>{
+        attackButton.onblur = ()=>{
             l.scenograph.controls.touch.weapons.attack = false;
         };
+
+        const cmButton = this.container.querySelector( 'button.countermeasure-button' );
+        if ( cmButton ) {
+            cmButton.onclick = () => {
+                const actor = l.scenograph.actors
+                    && l.scenograph.actors.player
+                    && l.scenograph.actors.player.vehicle
+                    && l.scenograph.actors.player.vehicle.mesh
+                    && l.scenograph.actors.player.vehicle.mesh.userData.actor;
+                if ( actor && typeof actor.deployCountermeasure === 'function' ) {
+                    actor.deployCountermeasure();
+                }
+            };
+        }
 
     }
 
@@ -63,7 +79,8 @@ export default class WeaponControls {
      * @note All references within this method should be globally accessible.
     **/
     update() {
-        const button = l.scenograph.controls.touch.weapons.container.querySelector('button');
+        const button = l.scenograph.controls.touch.weapons.container.querySelector('button.attack-button')
+            || l.scenograph.controls.touch.weapons.container.querySelector('button');
 
         let timeRemaining = 0;
 

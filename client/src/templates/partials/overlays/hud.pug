@@ -5,6 +5,13 @@
 #hud-head(data-id='head') HEADING: 0°
 #hud-elev(data-id='elev') ELEVATION: 0m
 #hud-locked-targets(hidden aria-live='polite')
+#hud-missile-warning(hidden aria-live='assertive') MISSILE INBOUND
+#hud-combat-feedback(hidden aria-live='polite')
+#hud-countermeasures
+    span.cm-label CM
+    span.cm-charges 3
+    span.cm-hotkey(aria-hidden='true') C
+    .cm-cooldown(aria-hidden='true')
 #hud-capacitor-panel
     #hud-capacitor(data-id='capacitor')
         span.low-power-label(aria-hidden='true') LOW POWER

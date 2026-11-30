@@ -11,6 +11,7 @@
         p#game_log_full_title.window_title Game log
         .game_log_tabs(role='tablist' aria-label='Log sections')
             button.game_log_tab.is-active(type='button' role='tab' aria-selected='true' data-log-tab='events') Events
+            button.game_log_tab(type='button' role='tab' aria-selected='false' data-log-tab='combat') Combat
             button.game_log_tab(type='button' role='tab' aria-selected='false' data-log-tab='messages') Messages
             button.game_log_tab(type='button' role='tab' aria-selected='false' data-log-tab='all') All
         .game_log_full_body.dialog_text(data-game-log='full' role='tabpanel')

@@ -874,14 +874,20 @@ export default class hangarRoute {
         if ( player.person && player.person.mesh ) {
             player.person.mesh.visible = true;
         }
-        this.targetStructure = l.scenograph.objects.structures.platform.instances[0];
 
-        const ship = player.vehicle
+        const aircraft = player.vehicle
             && player.vehicle.mesh
             && player.vehicle.mesh.userData
             && player.vehicle.mesh.userData.object
-            ? player.vehicle.mesh.userData.object.position
+            ? player.vehicle.mesh.userData.object
             : null;
+        if ( aircraft && typeof aircraft.serviceAtHangar === 'function' ) {
+            aircraft.serviceAtHangar();
+        }
+
+        this.targetStructure = l.scenograph.objects.structures.platform.instances[0];
+
+        const ship = aircraft ? aircraft.position : null;
         this.assignApproachHangar( ship );
 
         this.loadHangar();

@@ -210,6 +210,15 @@ export default class BaseAircraft {
     }
 
     /**
+     * Hangar servicing: restore hull and capacitor while the craft is docked.
+     */
+    serviceAtHangar(): void {
+        this.hitPoints = 100;
+        this.respawning = false;
+        this.capacitor = 1;
+    }
+
+    /**
      * Bring this craft back at its start, on its existing patrol.
      * Player ships and the demo tour stay hidden unless that craft is in play.
      */

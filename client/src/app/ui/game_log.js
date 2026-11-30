@@ -135,39 +135,94 @@ export default class GameLog {
     }
 
     /**
-     * Plain gameplay event for the compact overlay and Events / All tabs.
+     * Normalise a plain string or `{ plain, parts }` rich entry.
+     *
+     * @param {string|{ plain: string, parts?: Array<{ text: string, emphasize?: boolean }> }} textOrEntry
+     * @returns {{ plain: string, parts: Array<{ text: string, emphasize?: boolean }>|null }|null}
      */
-    appendEvent( text ) {
-        const trimmed = ( text || '' ).toString().trim();
-        if ( ! trimmed ) {
+    normaliseLogEntry( textOrEntry ) {
+        let plain = '';
+        let parts = null;
+
+        if ( textOrEntry && typeof textOrEntry === 'object' ) {
+            plain = ( textOrEntry.plain || '' ).toString().trim();
+            parts = Array.isArray( textOrEntry.parts ) ? textOrEntry.parts : null;
+        }
+        else {
+            plain = ( textOrEntry || '' ).toString().trim();
+        }
+
+        if ( ! plain ) {
+            return null;
+        }
+
+        return { plain, parts };
+    }
+
+    /**
+     * Build a row from optional emphasis parts (actor names, item labels, etc.).
+     */
+    buildEmphasisedRow( row, plain, parts ) {
+        if ( ! parts || parts.length === 0 ) {
+            row.appendChild( document.createTextNode( plain ) );
+            return;
+        }
+        for ( let i = 0; i < parts.length; i++ ) {
+            const part = parts[ i ];
+            const text = part && part.text != null ? String( part.text ) : '';
+            if ( ! text ) {
+                continue;
+            }
+            if ( part.emphasize ) {
+                const strong = document.createElement( 'strong' );
+                strong.className = 'game_log_emphasis';
+                strong.textContent = text;
+                row.appendChild( strong );
+            }
+            else {
+                row.appendChild( document.createTextNode( text ) );
+            }
+        }
+    }
+
+    /**
+     * Plain gameplay event for the compact overlay and Events / All tabs.
+     *
+     * @param {string|{ plain: string, parts?: Array<{ text: string, emphasize?: boolean }> }} textOrEntry
+     */
+    appendEvent( textOrEntry ) {
+        const entry = this.normaliseLogEntry( textOrEntry );
+        if ( ! entry ) {
             return;
         }
 
         this.pushEntry( {
             channel: 'event',
-            kind: 'text',
-            plain: trimmed,
+            kind: entry.parts ? 'rich' : 'text',
+            plain: entry.plain,
             build: ( row ) => {
-                row.appendChild( document.createTextNode( trimmed ) );
+                this.buildEmphasisedRow( row, entry.plain, entry.parts );
             },
         } );
     }
 
     /**
      * Combat feed — compact Combat / All filters and Combat / All popup tabs only.
+     *
+     * @param {string|{ plain: string, parts?: Array<{ text: string, emphasize?: boolean }> }} textOrEntry
      */
-    appendCombat( text ) {
-        const trimmed = ( text || '' ).toString().trim();
-        if ( ! trimmed ) {
+    appendCombat( textOrEntry ) {
+        const entry = this.normaliseLogEntry( textOrEntry );
+        if ( ! entry ) {
             return;
         }
 
         this.pushEntry( {
             channel: 'combat',
-            kind: 'text',
-            plain: trimmed,
+            kind: entry.parts ? 'combat' : 'text',
+            plain: entry.plain,
             build: ( row ) => {
-                row.appendChild( document.createTextNode( trimmed ) );
+                this.buildEmphasisedRow( row, entry.plain, entry.parts );
             },
         } );
     }

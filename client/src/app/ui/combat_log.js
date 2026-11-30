@@ -5,13 +5,36 @@
  * @memberof        l.ui
  */
 
+function textPart( text ) {
+    return { text: String( text ), emphasize: false };
+}
+
+function namePart( name ) {
+    return { text: String( name ), emphasize: true };
+}
+
+function joinPlain( parts ) {
+    let plain = '';
+    for ( let i = 0; i < parts.length; i++ ) {
+        plain += parts[ i ].text;
+    }
+    return plain;
+}
+
+function entryFromParts( parts ) {
+    return {
+        plain: joinPlain( parts ),
+        parts,
+    };
+}
+
 /**
- * Turn a drained combat event into a session-log sentence, or null to skip.
+ * Turn a drained combat event into a rich log entry, or null to skip.
  *
  * @param {{ type: string, payload?: Record<string, unknown> }} event
- * @returns {string|null}
+ * @returns {{ plain: string, parts: Array<{ text: string, emphasize: boolean }> }|null}
  */
-export function formatCombatLogLine( event ) {
+export function formatCombatLogEntry( event ) {
     if ( ! event || ! event.type ) {
         return null;
     }
@@ -25,34 +48,85 @@ export function formatCombatLogLine( event ) {
         case 'missile_hit': {
             const damage = Math.max( 0, Math.floor( Number( p.damage ) || 0 ) );
             if ( damage <= 0 ) {
-                return attacker + ' missile glanced off ' + defender;
+                return entryFromParts( [
+                    namePart( attacker ),
+                    textPart( ' missile glanced off ' ),
+                    namePart( defender ),
+                ] );
             }
-            return attacker + ' missile hits ' + defender + ' doing ' + damage + ' hull damage';
+            return entryFromParts( [
+                namePart( attacker ),
+                textPart( ' missile hits ' ),
+                namePart( defender ),
+                textPart( ' doing ' + damage + ' hull damage' ),
+            ] );
         }
         case 'decoy_intercepted':
-            return attacker + ' missile intercepted by ' + defender + ' beacon';
+            return entryFromParts( [
+                namePart( attacker ),
+                textPart( ' missile intercepted by ' ),
+                namePart( defender ),
+                textPart( ' beacon' ),
+            ] );
         case 'missile_diverted':
-            return attacker + ' missile diverted by ' + defender + ' beacon';
+            return entryFromParts( [
+                namePart( attacker ),
+                textPart( ' missile diverted by ' ),
+                namePart( defender ),
+                textPart( ' beacon' ),
+            ] );
         case 'missile_reacquired':
-            return attacker + ' missile reacquired ' + defender;
+            return entryFromParts( [
+                namePart( attacker ),
+                textPart( ' missile reacquired ' ),
+                namePart( defender ),
+            ] );
         case 'missile_expired':
-            return attacker + ' missile missed ' + defender;
+            return entryFromParts( [
+                namePart( attacker ),
+                textPart( ' missile missed ' ),
+                namePart( defender ),
+            ] );
         case 'countermeasure_deployed':
-            return owner + ' deployed a decoy beacon';
+            return entryFromParts( [
+                namePart( owner ),
+                textPart( ' deployed a decoy beacon' ),
+            ] );
         case 'aircraft_destroyed': {
             const killer = String( p.killerName || 'Unknown' );
-            return defender + ' destroyed by ' + killer;
+            return entryFromParts( [
+                namePart( defender ),
+                textPart( ' destroyed by ' ),
+                namePart( killer ),
+            ] );
         }
         case 'aircraft_respawned':
             if ( p.location === 'hangar' ) {
-                return defender + ' returned to hangar';
+                return entryFromParts( [
+                    namePart( defender ),
+                    textPart( ' returned to hangar' ),
+                ] );
             }
-            return defender + ' respawned';
+            return entryFromParts( [
+                namePart( defender ),
+                textPart( ' respawned' ),
+            ] );
         case 'decoy_expired':
             return null;
         default:
             return null;
     }
+}
+
+/**
+ * Plain-text combat line (tests / diagnostics).
+ *
+ * @param {{ type: string, payload?: Record<string, unknown> }} event
+ * @returns {string|null}
+ */
+export function formatCombatLogLine( event ) {
+    const entry = formatCombatLogEntry( event );
+    return entry ? entry.plain : null;
 }
 
 /**
@@ -69,9 +143,9 @@ export function appendCombatEventsToLog( events ) {
     }
 
     for ( let i = 0; i < events.length; i++ ) {
-        const line = formatCombatLogLine( events[ i ] );
-        if ( line ) {
-            l.ui.gameLog.appendCombat( line );
+        const entry = formatCombatLogEntry( events[ i ] );
+        if ( entry ) {
+            l.ui.gameLog.appendCombat( entry );
         }
     }
 }

@@ -264,7 +264,8 @@ export default class hangarRoute {
     }
 
     /**
-     * Session log line, e.g. "Player entered Hangar 2 of Lambda City".
+     * Session log entry, e.g. "**Player** entered Hangar 2 of Lambda City".
+     * Returns a rich game-log entry so the actor name is emphasised.
      */
     composeHangarLogLine( verb ) {
         const player = l.scenograph && l.scenograph.actors
@@ -277,6 +278,7 @@ export default class hangarRoute {
             ? player.actorInstance.config.hangar
             : null;
 
+        const actorName = 'Player';
         const bay = hangar && hangar.hangarName ? hangar.hangarName : 'hangar';
         const structure = hangar && hangar.structure
             ? hangar.structure
@@ -287,7 +289,14 @@ export default class hangarRoute {
                 ? this.targetStructure.userData.config.name
                 : 'the city' );
 
-        return 'Player ' + verb + ' ' + bay + ' of ' + structure;
+        const rest = ' ' + verb + ' ' + bay + ' of ' + structure;
+        return {
+            plain: actorName + rest,
+            parts: [
+                { text: actorName, emphasize: true },
+                { text: rest },
+            ],
+        };
     }
 
     promptLine( mode ) {

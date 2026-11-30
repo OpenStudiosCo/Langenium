@@ -24,13 +24,14 @@ actors:
   - name: Pirate One
     model: raven
     class: pirate
+    # 2000 units outside Hangar 2 entrance (city + bay, outbound +Z).
     position:
-      x: -65000
-      y: -35000
-      z: 1500
+      x: -35000
+      y: 6100
+      z: -54380
     rotation:
       x: 0
-      y: -12.56
+      y: 0
       z: 0
 # Static Objects
 objects:

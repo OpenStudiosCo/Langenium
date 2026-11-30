@@ -317,6 +317,22 @@ export default class Director {
         object.rotation.z = config.rotation.z;
       }
 
+      // Aircraft (and similar) respawn from startPosition — keep it aligned with scene config.
+      if ( object.userData.object && object.userData.object.startPosition && config.position ) {
+        object.userData.object.startPosition.x = config.position.x;
+        object.userData.object.startPosition.y = config.position.y;
+        object.userData.object.startPosition.z = config.position.z;
+      }
+
+      // Pirate (and similar) AI patrols are built at construction time, before
+      // this pose is applied — re-anchor them now that the mesh is placed.
+      if (
+        object.userData.actor
+        && typeof object.userData.actor.repositionPatrol === 'function'
+      ) {
+        object.userData.actor.repositionPatrol();
+      }
+
       object.name = config.name;
       object.userData.config = config;
 

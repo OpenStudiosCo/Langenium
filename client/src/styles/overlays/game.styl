@@ -208,6 +208,129 @@
             right: 31.25dvw;
         }
 
+        &-locked-targets {
+            position: absolute;
+            top: @css{ min(2.5dvw, 2.5dvh) };
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            flex-direction: column;
+            align-items: stretch;
+            gap: 0.35rem;
+            z-index: 2;
+            pointer-events: none;
+            min-width: 220px;
+            max-width: min(420px, 46dvw);
+
+            &[hidden] {
+                display: none;
+            }
+
+            .hud-locked-target {
+                box-sizing: border-box;
+                display: grid;
+                grid-template-columns: minmax(0, 1fr) minmax(7rem, 1.2fr);
+                align-items: center;
+                column-gap: 0.55rem;
+                padding: 0.4rem 0.75rem 0.35rem;
+                background: url("/assets/borders/border-09.png") center / 100% 100% no-repeat;
+                color: rgb(0, 255, 0);
+                font-family: monospace;
+            }
+
+            .target-meta {
+                min-width: 0;
+            }
+
+            .name {
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+                font-size: 0.72rem;
+                letter-spacing: 0.08em;
+                line-height: 1.2;
+                text-shadow: 0 0 4px rgba(0, 0, 0, 0.85);
+            }
+
+            .distance {
+                margin-top: 0.18rem;
+                color: rgba(0, 255, 0, 0.75);
+                font-size: 0.58rem;
+                letter-spacing: 0.06em;
+                line-height: 1;
+                text-shadow: 0 0 4px rgba(0, 0, 0, 0.85);
+            }
+
+            .hull-meter {
+                display: grid;
+                grid-template-columns: 1fr auto;
+                align-items: center;
+                column-gap: 0.35rem;
+                min-width: 0;
+
+                .track {
+                    position: relative;
+                    height: 9px;
+                    border-radius: 999px;
+                    background: rgba(0, 0, 40, 0.55);
+                    overflow: hidden;
+                }
+
+                .segments {
+                    position: absolute;
+                    inset: 0;
+                    display: flex;
+                    gap: 2px;
+                    padding: 2px;
+                    border-radius: inherit;
+                    overflow: hidden;
+                }
+
+                .seg {
+                    flex: 1 1 0;
+                    min-width: 0;
+                    border-radius: 1px;
+                    background: rgba(30, 40, 70, 0.85);
+                }
+
+                .pct {
+                    color: rgb(0, 255, 0);
+                    font-size: 0.62rem;
+                    letter-spacing: 0.04em;
+                    line-height: 1;
+                    text-shadow: 0 0 4px rgba(0, 0, 0, 0.85);
+                    white-space: nowrap;
+                }
+
+                &.healthy .seg.on {
+                    background: linear-gradient(180deg, rgb(70, 255, 120), rgb(20, 140, 60));
+                    box-shadow: inset 0 0 4px rgba(180, 255, 200, 0.35);
+                }
+
+                &.wounded .seg.on {
+                    background: linear-gradient(180deg, rgb(255, 200, 70), rgb(170, 100, 20));
+                    box-shadow: inset 0 0 4px rgba(255, 220, 140, 0.3);
+                }
+
+                &.wounded .pct {
+                    color: rgb(255, 200, 70);
+                }
+
+                &.critical .seg.on {
+                    background: linear-gradient(180deg, rgb(255, 90, 70), rgb(140, 20, 30));
+                    box-shadow: inset 0 0 4px rgba(255, 160, 140, 0.3);
+                }
+
+                &.critical .pct {
+                    color: rgb(255, 90, 70);
+                }
+
+                &.damaged {
+                    animation: hud-hull-damage-flash 0.45s ease-out;
+                }
+            }
+        }
+
         &-capacitor-panel {
             position: absolute;
             left: 50%;
@@ -235,13 +358,13 @@
         &-capacitor {
             position: relative;
             box-sizing: border-box;
-            // Equal top/bottom slots keep CAP/PWR centred; crystal hugs the lower edge.
+            // Equal top/bottom slots keep fuel rows centred; crystal hugs the lower edge.
             display: grid;
             grid-template-rows: 1.47rem auto 1.47rem;
             align-content: center;
             row-gap: 0.28rem;
             width: 299px;
-            min-height: 96px;
+            min-height: 118px;
             padding: 0.55rem 1.05rem 0.35rem;
             pointer-events: none;
             background: url("/assets/borders/border-09.png") center / 100% 100% no-repeat;
@@ -375,6 +498,33 @@
                 min-width: 0;
                 border-radius: 1px;
                 background: rgba(30, 40, 70, 0.85);
+            }
+
+            .fuel-row.hull.healthy .seg.on {
+                background: linear-gradient(180deg, rgb(70, 255, 120), rgb(20, 140, 60));
+                box-shadow: inset 0 0 4px rgba(180, 255, 200, 0.35);
+            }
+
+            .fuel-row.hull.wounded .seg.on {
+                background: linear-gradient(180deg, rgb(255, 200, 70), rgb(170, 100, 20));
+                box-shadow: inset 0 0 4px rgba(255, 220, 140, 0.3);
+            }
+
+            .fuel-row.hull.wounded .pct {
+                color: rgb(255, 200, 70);
+            }
+
+            .fuel-row.hull.critical .seg.on {
+                background: linear-gradient(180deg, rgb(255, 90, 70), rgb(140, 20, 30));
+                box-shadow: inset 0 0 4px rgba(255, 160, 140, 0.3);
+            }
+
+            .fuel-row.hull.critical .pct {
+                color: rgb(255, 90, 70);
+            }
+
+            .fuel-row.hull.damaged {
+                animation: hud-hull-damage-flash 0.45s ease-out;
             }
 
             .fuel-row.cap .seg.on {
@@ -784,6 +934,46 @@
         }
 
         // Compact (phones): capacitor up top; afterburner is a bottom slideout tray.
+        ^[1].compact ^[1..1]-locked-targets {
+            top: calc(@css{ min(2.5dvw, 2.5dvh) } + 102px);
+            min-width: 170px;
+            max-width: min(300px, 72dvw);
+            gap: 0.25rem;
+
+            .hud-locked-target {
+                grid-template-columns: minmax(0, 1fr) minmax(5.5rem, 1.1fr);
+                column-gap: 0.35rem;
+                padding: 0.28rem 0.55rem 0.22rem;
+            }
+
+            .name {
+                font-size: 0.55rem;
+                letter-spacing: 0.06em;
+            }
+
+            .distance {
+                margin-top: 0.1rem;
+                font-size: 0.45rem;
+            }
+
+            .hull-meter {
+                column-gap: 0.22rem;
+
+                .track {
+                    height: 7px;
+                }
+
+                .segments {
+                    gap: 1px;
+                    padding: 1px;
+                }
+
+                .pct {
+                    font-size: 0.45rem;
+                }
+            }
+        }
+
         ^[1].compact ^[1..1]-capacitor-panel {
             left: 0;
             right: 0;
@@ -809,7 +999,7 @@
             align-items: stretch;
             row-gap: 0.16rem;
             width: 202px;
-            min-height: 72px;
+            min-height: 88px;
             padding: 0.4rem 0.8rem 0.25rem;
 
             .fuel-badge {
@@ -1295,6 +1485,15 @@
     }
     50% {
         opacity: 1;
+    }
+}
+
+@keyframes hud-hull-damage-flash {
+    0% {
+        filter: brightness(1.85);
+    }
+    100% {
+        filter: brightness(1);
     }
 }
 

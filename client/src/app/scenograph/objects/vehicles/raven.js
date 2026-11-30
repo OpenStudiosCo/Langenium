@@ -124,11 +124,7 @@ export default class Raven {
 
         mesh.userData.object = new RavenObject( mesh );
         mesh.userData.object.standing = -1;
-        // Set the object start position based on the path.
-        // @todo: pluck it dynamically from path.
-        mesh.userData.object.startPosition.x = -2000;
-        mesh.userData.object.startPosition.y = this.mesh.position.y;
-        mesh.userData.object.startPosition.z = -1000;
+        // startPosition is set from scene config when director.loadObject places the mesh.
 
         mesh.userData.actor = new PirateActor( mesh, l.current_scene.scene );
         l.scenograph.entityManager.add( mesh.userData.actor.entity );

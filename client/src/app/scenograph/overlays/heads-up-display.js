@@ -14,6 +14,10 @@ import {
     chargedUnitCount,
     findDrainSlot,
 } from '#/game/src/items/langeniumCrystal';
+import {
+    clearHullMeter,
+    syncHullMeter,
+} from '@/scenograph/overlays/hull_integrity.js';
 
 /**
  * Vendor libs and base class.
@@ -33,6 +37,8 @@ export default class HeadsUpDisplay {
         this.portraitMode = l.scenograph.cameras.player.aspect < 0.88;
         this.compactMode = false;
         this.afterburnerTrayOpen = false;
+        this.previousPlayerHitPoints = null;
+        this.lockedTargetHitPoints = {};
 
         // Clone the Pug shell only while flight overlays are active.
         // deactivate() clears #hud, matching the previous createElement lifecycle.
@@ -47,8 +53,15 @@ export default class HeadsUpDisplay {
         this.headingElement = this.container.querySelector( '#hud-head' );
         this.elevationElement = this.container.querySelector( '#hud-elev' );
 
+        this.lockedTargetsElement = this.container.querySelector( '#hud-locked-targets' );
+        const lockedTargetTemplate = document.querySelector( '#templates #hud_locked_target' );
+        this.lockedTargetTemplate = lockedTargetTemplate
+            ? lockedTargetTemplate.content.firstElementChild
+            : null;
+
         this.capacitorPanel = this.container.querySelector( '#hud-capacitor-panel' );
         this.capacitorElement = this.capacitorPanel.querySelector( '#hud-capacitor' );
+        this.hullRow = this.capacitorElement.querySelector( '.fuel-row.hull' );
         this.capRow = this.capacitorElement.querySelector( '.fuel-row.cap' );
         this.pwrRow = this.capacitorElement.querySelector( '.fuel-row.pwr' );
         this.capacitorSegments = this.capRow.querySelectorAll( '.seg' );
@@ -302,6 +315,167 @@ export default class HeadsUpDisplay {
         return l.scenograph.actors.player.vehicle.mesh.userData.object;
     }
 
+    getPlayerMesh() {
+        if (
+            ! l.scenograph.actors
+            || ! l.scenograph.actors.player
+            || ! l.scenograph.actors.player.vehicle
+            || ! l.scenograph.actors.player.vehicle.mesh
+        ) {
+            return null;
+        }
+        return l.scenograph.actors.player.vehicle.mesh;
+    }
+
+    /**
+     * Locked hostiles currently held by the player scanners.
+     */
+    getLockedHostileTargets() {
+        let playerMesh = this.getPlayerMesh();
+        let playerObject = playerMesh && playerMesh.userData.object;
+        let scanners = playerMesh
+            && playerMesh.userData.actor
+            && playerMesh.userData.actor.scanners;
+        let targets = scanners && scanners.targets ? scanners.targets : [];
+        let locked = [];
+        let i = 0;
+        let target = null;
+        let object = null;
+
+        for ( i = 0; i < targets.length; i++ ) {
+            target = targets[ i ];
+            object = target && target.mesh && target.mesh.userData
+                ? target.mesh.userData.object
+                : null;
+
+            if ( ! target || ! target.locked || ! object ) {
+                continue;
+            }
+
+            // Only ships with hull integrity belong in the combat strip.
+            if ( typeof object.hitPoints !== 'number' ) {
+                continue;
+            }
+
+            // Match weapons: only opposing standing counts as a hostile lock.
+            if (
+                playerObject
+                && object.hasOwnProperty( 'standing' )
+                && object.standing === playerObject.standing
+            ) {
+                continue;
+            }
+
+            locked.push( target );
+        }
+
+        return locked;
+    }
+
+    formatTargetDistance( meters ) {
+        if ( meters > 1000 ) {
+            return ( Math.round( meters / 10 ) / 100 ) + 'km';
+        }
+        return Math.round( meters ) + 'm';
+    }
+
+    targetDisplayName( mesh ) {
+        if ( ! mesh ) {
+            return 'Unknown';
+        }
+        if ( mesh.name ) {
+            return mesh.name;
+        }
+        if ( mesh.userData && mesh.userData.objectClass ) {
+            return mesh.userData.objectClass;
+        }
+        return 'Unknown';
+    }
+
+    ensureLockedTargetCard( uuid ) {
+        let card = this.lockedTargetsElement.querySelector(
+            '.hud-locked-target[data-uuid="' + uuid + '"]'
+        );
+        if ( card ) {
+            return card;
+        }
+        if ( ! this.lockedTargetTemplate ) {
+            return null;
+        }
+
+        card = this.lockedTargetTemplate.cloneNode( true );
+        card.dataset.uuid = uuid;
+        this.lockedTargetsElement.appendChild( card );
+        return card;
+    }
+
+    /**
+     * Reconcile the locked-target strip with live scanner locks.
+     */
+    syncLockedTargets() {
+        let hud = this;
+        if ( ! hud.lockedTargetsElement ) {
+            return;
+        }
+
+        let playerMesh = hud.getPlayerMesh();
+        let locked = hud.getLockedHostileTargets();
+        let seen = {};
+        let i = 0;
+        let target = null;
+        let uuid = null;
+        let card = null;
+        let object = null;
+        let distance = 0;
+        let nameElement = null;
+        let distanceElement = null;
+        let meter = null;
+        let previous = null;
+        let stale = null;
+
+        for ( i = 0; i < locked.length; i++ ) {
+            target = locked[ i ];
+            uuid = target.mesh.uuid;
+            seen[ uuid ] = true;
+            card = hud.ensureLockedTargetCard( uuid );
+            if ( ! card ) {
+                continue;
+            }
+
+            object = target.mesh.userData.object;
+            nameElement = card.querySelector( '.name' );
+            distanceElement = card.querySelector( '.distance' );
+            meter = card.querySelector( '.hull-meter' );
+
+            if ( nameElement ) {
+                nameElement.textContent = hud.targetDisplayName( target.mesh );
+            }
+
+            if ( distanceElement && playerMesh ) {
+                distance = target.mesh.position.distanceTo( playerMesh.position );
+                distanceElement.textContent = hud.formatTargetDistance( distance );
+            }
+
+            previous = hud.lockedTargetHitPoints[ uuid ];
+            hud.lockedTargetHitPoints[ uuid ] = syncHullMeter( meter, object, previous );
+        }
+
+        stale = hud.lockedTargetsElement.querySelectorAll( '.hud-locked-target' );
+        for ( i = 0; i < stale.length; i++ ) {
+            card = stale[ i ];
+            uuid = card.dataset.uuid;
+            if ( seen[ uuid ] ) {
+                continue;
+            }
+            meter = card.querySelector( '.hull-meter' );
+            clearHullMeter( meter );
+            delete hud.lockedTargetHitPoints[ uuid ];
+            card.remove();
+        }
+
+        hud.lockedTargetsElement.hidden = locked.length === 0;
+    }
+
     // Map pointer position around the dial to a 0..1 threshold (snapped to segments).
     setThresholdFromPointer( ship, clientX, clientY ) {
         let rect = this.thresholdDial.getBoundingClientRect();
@@ -354,16 +528,17 @@ export default class HeadsUpDisplay {
 
         l.scenograph.overlays.hud.syncCompactLayout();
 
-        let ship = l.scenograph.overlays.hud.getPlayerShip();
+        let hud = l.scenograph.overlays.hud;
+        let ship = hud.getPlayerShip();
         if ( ! ship ) {
             return;
         }
 
-        let aspd = -l.scenograph.overlays.hud.frameToSecond( ship.airSpeed );
-        l.scenograph.overlays.hud.aspdElement.innerHTML = `AIRSPEED: ${aspd}km/h`;
+        let aspd = -hud.frameToSecond( ship.airSpeed );
+        hud.aspdElement.innerHTML = `AIRSPEED: ${aspd}km/h`;
 
-        let vspd = l.scenograph.overlays.hud.frameToSecond( ship.verticalSpeed );
-        l.scenograph.overlays.hud.vspdElement.innerHTML = `VERT. SPD: ${vspd}km/h`;
+        let vspd = hud.frameToSecond( ship.verticalSpeed );
+        hud.vspdElement.innerHTML = `VERT. SPD: ${vspd}km/h`;
 
         let heading = THREE.MathUtils.radToDeg( l.scenograph.actors.player.vehicle.mesh.rotation.y );
         heading = heading % 360;
@@ -371,12 +546,18 @@ export default class HeadsUpDisplay {
             heading += 360;
         }
         heading = Math.round( 360 - heading );
-        l.scenograph.overlays.hud.headingElement.innerHTML = `HEADING: ${heading}°`;
+        hud.headingElement.innerHTML = `HEADING: ${heading}°`;
 
         let elevation = Math.round( l.scenograph.actors.player.vehicle.mesh.position.y * 100 ) / 100;
-        l.scenograph.overlays.hud.elevationElement.innerHTML = `ELEVATION: ${elevation}m`;
+        hud.elevationElement.innerHTML = `ELEVATION: ${elevation}m`;
 
-        let hud = l.scenograph.overlays.hud;
+        hud.previousPlayerHitPoints = syncHullMeter(
+            hud.hullRow,
+            ship,
+            hud.previousPlayerHitPoints
+        );
+        hud.syncLockedTargets();
+
         let charge = Math.max( 0, Math.min( 1, ship.capacitor ) );
         let chargePct = Math.round( charge * 100 );
         let lit = Math.round( charge * CAPACITOR_SEGMENTS );

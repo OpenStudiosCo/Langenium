@@ -4,10 +4,19 @@
 #hud-vspd(data-id='vspd') VERT. SPD: 0km/h
 #hud-head(data-id='head') HEADING: 0°
 #hud-elev(data-id='elev') ELEVATION: 0m
+#hud-locked-targets(hidden aria-live='polite')
 #hud-capacitor-panel
     #hud-capacitor(data-id='capacitor')
         span.low-power-label(aria-hidden='true') LOW POWER
         .fuel-rows
+            .fuel-row.hull.healthy
+                span.row-label HULL
+                .track
+                    .segments
+                        - for (var h = 0; h < 20; h++)
+                            .seg
+                .readout
+                    .pct 100%
             .fuel-row.cap
                 span.row-label CAP
                 .track

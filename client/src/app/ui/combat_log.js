@@ -33,6 +33,10 @@ export function formatCombatLogLine( event ) {
             return attacker + ' missile intercepted by ' + defender + ' beacon';
         case 'missile_diverted':
             return attacker + ' missile diverted by ' + defender + ' beacon';
+        case 'missile_reacquired':
+            return attacker + ' missile reacquired ' + defender;
+        case 'missile_expired':
+            return attacker + ' missile missed ' + defender;
         case 'countermeasure_deployed':
             return owner + ' deployed a decoy beacon';
         case 'aircraft_destroyed': {

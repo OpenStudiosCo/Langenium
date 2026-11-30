@@ -671,6 +671,18 @@ export default class HeadsUpDisplay {
         const events = drainCombatEvents();
         appendCombatEventsToLog( events );
 
+        if (
+            events.length > 0
+            && l.config
+            && l.config.settings
+            && l.config.settings.debugCombat
+        ) {
+            console.debug( '[combat:events]', events.map( ( event ) => ( {
+                type: event.type,
+                payload: event.payload,
+            } ) ) );
+        }
+
         for ( let i = 0; i < events.length; i++ ) {
             const event = events[ i ];
             if ( event.type === 'missile_diverted' ) {
@@ -725,9 +737,16 @@ export default class HeadsUpDisplay {
                 console.debug( '[combat]', {
                     inbound: inbound.length,
                     divertedAt: sample.divertedAt || 0,
+                    reacquiredAt: sample.reacquiredAt || 0,
                     decoy: sample.decoy ? sample.decoy.id : null,
+                    seekMesh: sample.getSeekMesh ? sample.getSeekMesh() : null,
                     seek: seek,
                     speed: sample.speed,
+                    rangeToSeek: seek ? Math.hypot(
+                        seek.x - sample.position.x,
+                        seek.y - sample.position.y,
+                        seek.z - sample.position.z
+                    ) : null,
                 } );
             }
         }

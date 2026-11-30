@@ -2,7 +2,8 @@
  * Shared threat queries for player HUD and AI defence.
  */
 
-import { distance, Vec3 } from './vectors';
+import { distance } from './vectors.ts';
+import type { Vec3 } from './vectors.ts';
 
 /**
  * Pure divert eligibility (no mesh graph) — used by countermeasures and tests.

@@ -30,7 +30,9 @@ Evasion emerges from turn-rate limits versus aircraft manoeuvre. After an oversh
 | `decoy.divertRange` | 900 | Hostile seekers within this range of the decoy retarget |
 | `decoy.ejectSpeed` | 55 u/s | Launch velocity away from the aircraft |
 
-Deploy consumes a charge only when a decoy is created. The beacon **ejects** from the craft and drifts while seekers that pass eligibility (`missileEligibleForDivert`) physically retarget it. Friendly missiles are not diverted. When the decoy expires, seekers resume the original aircraft target.
+Deploy consumes a charge only when a decoy is created. The beacon **ejects** from the craft and drifts while seekers that pass eligibility (`missileEligibleForDivert`) physically retarget it. Friendly missiles are not diverted.
+
+**Reacquisition (intentional):** when a decoy expires before intercept, the seeker resumes the original aircraft. Decoys do **not** cancel missiles — they buy time, force a heading change, and hope for a beacon hit or an overshoot after the turn. Turn limits often make a late reacquire miss if the craft keeps manoeuvring, but a slow or stationary craft can still be hit after reacquire. Do not treat diversion alone as survival.
 
 ### Observability
 
@@ -40,15 +42,17 @@ Game core emits events via [`events.ts`](events.ts). The client drains them each
 |---|---|
 | `countermeasure_deployed` | Decoy created (`payload.diverted` = count pulled immediately) |
 | `missile_diverted` | A seeker actually changed guidance onto a decoy |
-| `decoy_intercepted` | Missile proximity-fused on the decoy |
-| `decoy_expired` | Lifetime ended (not logged; HUD silent) |
+| `missile_reacquired` | Decoy expired; seeker resumed the original aircraft |
+| `decoy_intercepted` | Missile proximity-fused on the decoy (neutralised) |
+| `decoy_expired` | Beacon lifetime ended with no intercept (HUD silent) |
 | `missile_hit` | Warhead applied hull damage (`payload.damage`, names) |
+| `missile_expired` | Lifetime ended without a hit (miss) |
 | `aircraft_destroyed` | Hit points reached zero |
 | `aircraft_respawned` | Craft restored (`location`: `start` or `hangar`) |
 
-HUD shows `MISSILE DIVERTED` only on `missile_diverted` (not merely on deploy). Deploy without pulls shows `COUNTERMEASURE DEPLOYED`.
+HUD shows `MISSILE DIVERTED` only on `missile_diverted` (not merely on deploy). Deploy without pulls shows `COUNTERMEASURE DEPLOYED`. Reacquire / expire go to the combat log only (no toast spam).
 
-Combat log lines (examples): “Player missile hits Pirate One doing 20 hull damage”, “Player missile intercepted by Pirate One beacon”, “Pirate One destroyed by Player”, “Player returned to hangar”.
+Combat log lines (examples): “Player missile hits Pirate One doing 20 hull damage”, “Player missile intercepted by Pirate One beacon”, “Player missile reacquired Pirate One”, “Player missile missed Pirate One”.
 
 Dev diagnostics: `l.config.settings.debugCombat = true` logs inbound seeker state. Force AI decoys: `l.config.settings.forceAiCountermeasures = true`.
 
@@ -56,7 +60,7 @@ Player: **C** / touch **CM**.
 
 ## Enemy AI
 
-Pirates use the same `deployCountermeasure()` path with reaction delay and chance (`forceAiCountermeasures` bypasses chance). Short YUKA flee window, then resume patrol/pursuit.
+Pirates use the same `deployCountermeasure()` path with reaction delay and chance (`forceAiCountermeasures` bypasses chance). Under threat they briefly **Seek** a lateral break point (perpendicular to the inbound bearing) so limited-turn seekers must yaw, then resume patrol/pursuit.
 
 ## Architecture notes for #67
 

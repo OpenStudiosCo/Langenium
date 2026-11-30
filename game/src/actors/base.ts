@@ -82,46 +82,81 @@ export default class BaseActor {
     }
 
     /**
-     * Expire decoys owned by this aircraft.
+     * Scene clock when available; injectable for headless tests.
      */
-    updateCountermeasures( delta: number = 1 / 60 ) {
+    getCombatNow( now?: number ): number {
+        if ( typeof now === 'number' ) {
+            return now;
+        }
+        if ( typeof l !== 'undefined' && l.current_scene && l.current_scene.stats ) {
+            return l.current_scene.stats.currentTime;
+        }
+        return ( typeof performance !== 'undefined' ) ? performance.now() : Date.now();
+    }
+
+    /**
+     * Live missile registry when available; injectable for headless tests.
+     */
+    getActiveMissiles( activeMissiles?: any[] ): any[] {
+        if ( Array.isArray( activeMissiles ) ) {
+            return activeMissiles;
+        }
+        if ( typeof l !== 'undefined' && l.scenograph && l.scenograph.objects ) {
+            return l.scenograph.objects.projectiles.missile.active || [];
+        }
+        return [];
+    }
+
+    /**
+     * Client presentation hooks — no-ops outside the browser composition root.
+     */
+    presentDecoy( decoy ) {
+        if ( typeof l !== 'undefined' && l.scenograph && l.scenograph.objects.projectiles.decoy ) {
+            l.scenograph.objects.projectiles.decoy.present( decoy );
+        }
+    }
+
+    disposeDecoy( decoy ) {
+        if ( decoy && decoy.mesh && typeof l !== 'undefined'
+            && l.scenograph && l.scenograph.objects.projectiles.decoy ) {
+            l.scenograph.objects.projectiles.decoy.disposeDecoy( decoy );
+        }
+    }
+
+    /**
+     * Expire decoys owned by this aircraft.
+     *
+     * @param delta Seconds since last frame.
+     * @param now Optional clock override.
+     * @param activeMissiles Optional missile list override.
+     */
+    updateCountermeasures( delta: number = 1 / 60, now?: number, activeMissiles?: any[] ) {
         if ( ! this.countermeasures ) {
             return;
         }
-        const now = ( typeof l !== 'undefined' && l.current_scene && l.current_scene.stats )
-            ? l.current_scene.stats.currentTime
-            : performance.now();
-        const active = ( typeof l !== 'undefined' && l.scenograph )
-            ? ( l.scenograph.objects.projectiles.missile.active || [] )
-            : [];
+        const clock = this.getCombatNow( now );
+        const active = this.getActiveMissiles( activeMissiles );
 
         // Pull any newly in-range hostiles onto living decoys (not only at deploy time).
         for ( let i = 0; i < this.countermeasures.decoys.length; i++ ) {
             this.countermeasures.divertNearbyMissiles(
                 this.countermeasures.decoys[ i ],
                 active,
-                now
+                clock
             );
         }
 
-        const expired = this.countermeasures.update( now, delta );
+        const expired = this.countermeasures.update( clock, delta );
         for ( let i = 0; i < expired.length; i++ ) {
-            const decoy = expired[ i ];
-            if ( decoy.mesh && typeof l !== 'undefined' && l.scenograph && l.scenograph.objects.projectiles.decoy ) {
-                l.scenograph.objects.projectiles.decoy.disposeDecoy( decoy );
-            }
+            this.disposeDecoy( expired[ i ] );
         }
     }
 
     /**
      * Incoming missiles currently seeking this mesh.
      */
-    getIncomingMissiles() {
-        if ( typeof l === 'undefined' || ! l.scenograph || ! l.scenograph.objects ) {
-            return [];
-        }
-        const active = l.scenograph.objects.projectiles.missile.active || [];
-        return missilesTargeting( this.mesh, active );
+    getIncomingMissiles( activeMissiles?: any[] ) {
+        return missilesTargeting( this.mesh, this.getActiveMissiles( activeMissiles ) );
     }
 
     /**
@@ -129,21 +164,17 @@ export default class BaseActor {
      *
      * @returns DeployResult `{ decoy, diverted }` or null.
      */
-    deployCountermeasure() {
+    deployCountermeasure( now?: number, activeMissiles?: any[] ) {
         if ( ! this.countermeasures ) {
             return null;
         }
-        const now = ( typeof l !== 'undefined' && l.current_scene && l.current_scene.stats )
-            ? l.current_scene.stats.currentTime
-            : performance.now();
-        const active = ( typeof l !== 'undefined' && l.scenograph )
-            ? ( l.scenograph.objects.projectiles.missile.active || [] )
-            : [];
-        const result = this.countermeasures.deploy( now, active );
-        if ( result && result.decoy && typeof l !== 'undefined' && l.scenograph && l.scenograph.objects.projectiles.decoy ) {
-            l.scenograph.objects.projectiles.decoy.present( result.decoy );
+        const clock = this.getCombatNow( now );
+        const active = this.getActiveMissiles( activeMissiles );
+        const result = this.countermeasures.deploy( clock, active );
+        if ( result && result.decoy ) {
+            this.presentDecoy( result.decoy );
             // Late-bind destMesh + catch any missiles that entered range during present().
-            const extra = this.countermeasures.divertNearbyMissiles( result.decoy, active, now );
+            const extra = this.countermeasures.divertNearbyMissiles( result.decoy, active, clock );
             result.diverted += extra;
         }
         return result;

@@ -4,14 +4,11 @@
  * Flight rules live here so player and AI share identical behaviour.
  */
 
-import BaseProjectile from './base';
-import DecoyBeacon from './decoyBeacon';
+import BaseProjectile from './base.ts';
+import DecoyBeacon from './decoyBeacon.ts';
+import { DEFAULT_MISSILE_CONFIG } from '../../combat/missileConfig.ts';
+import type { MissileConfig } from '../../combat/missileConfig.ts';
 import {
-    DEFAULT_MISSILE_CONFIG,
-    MissileConfig,
-} from '../../combat/missileConfig';
-import {
-    Vec3,
     addScaled,
     copyVec,
     distance,
@@ -19,9 +16,15 @@ import {
     rotateToward,
     sub,
     vec3,
-} from '../../combat/vectors';
-import { emitCombatEvent } from '../../combat/events';
-import { combatantDisplayName } from '../../combat/naming';
+} from '../../combat/vectors.ts';
+import type { Vec3 } from '../../combat/vectors.ts';import { emitCombatEvent } from '../../combat/events.ts';
+import { combatantDisplayName } from '../../combat/naming.ts';
+
+export type MissileSimulateResult = {
+    expired: boolean;
+    /** True when a decoy burned out this step and guidance resumed the original target. */
+    reacquired: boolean;
+};
 
 export default class MissileProjectile extends BaseProjectile {
 
@@ -39,8 +42,9 @@ export default class MissileProjectile extends BaseProjectile {
     public decoy: DecoyBeacon | null = null;
     public tracking: boolean = true;
     public divertedAt: number = 0;
+    public reacquiredAt: number = 0;
 
-    constructor( missileMesh: any, config: Partial<MissileConfig> = {} ) {
+    constructor( missileMesh: any = null, config: Partial<MissileConfig> = {} ) {
         super();
         this.missileMesh = missileMesh;
         this.config = { ...DEFAULT_MISSILE_CONFIG, ...config };
@@ -63,6 +67,7 @@ export default class MissileProjectile extends BaseProjectile {
         this.decoy = null;
         this.tracking = true;
         this.divertedAt = 0;
+        this.reacquiredAt = 0;
     }
 
     public getSeekMesh(): any {
@@ -103,6 +108,7 @@ export default class MissileProjectile extends BaseProjectile {
         this.seekMesh = decoy.mesh || null;
         this.tracking = true;
         this.divertedAt = now || this._nowHint || Date.now();
+        this.reacquiredAt = 0;
         return true;
     }
 
@@ -113,22 +119,62 @@ export default class MissileProjectile extends BaseProjectile {
     }
 
     /**
+     * Resume the original aircraft target after a decoy expires.
+     * Reacquisition is intentional — decoys buy time and force a turn, they do not cancel seekers.
+     */
+    private resumeOriginalTarget( now: number, decoyId: string ): boolean {
+        const hadOriginal = !! this.originalTargetMesh;
+        this.decoy = null;
+        this.seekMesh = this.originalTargetMesh;
+        this.reacquiredAt = now;
+
+        // Keep client destMesh in sync when a mesh wrapper is present.
+        if ( this.missileMesh && this.missileMesh.userData ) {
+            this.missileMesh.userData.destMesh = this.originalTargetMesh;
+        }
+
+        if ( hadOriginal ) {
+            const originMesh = this.missileMesh && this.missileMesh.userData
+                ? this.missileMesh.userData.originMesh
+                : null;
+            emitCombatEvent( 'missile_reacquired', {
+                decoyId,
+                missileId: this.missileMesh && this.missileMesh.uuid,
+                attackerName: combatantDisplayName( originMesh ),
+                defenderName: combatantDisplayName( this.originalTargetMesh ),
+            }, now );
+        }
+        return hadOriginal;
+    }
+
+    /**
      * Advance guidance and integrate position.
      *
      * @param deltaSeconds Frame time in seconds.
      * @param now Absolute time in ms (same clock as createdAt).
      */
-    public simulate( deltaSeconds: number, now: number ): { expired: boolean } {
+    public simulate( deltaSeconds: number, now: number ): MissileSimulateResult {
         this._nowHint = now;
+        let reacquired = false;
         const age = now - this.createdAt;
-        if ( age >= this.config.lifetimeMs ) {
-            return { expired: true };
-        }
 
         if ( this.decoy && ! this.decoy.isAlive( now ) ) {
-            // Decoy burned out — resume original target if still present.
-            this.decoy = null;
-            this.seekMesh = this.originalTargetMesh;
+            const decoyId = this.decoy.id;
+            reacquired = this.resumeOriginalTarget( now, decoyId );
+        }
+
+        if ( age >= this.config.lifetimeMs ) {
+            const originMesh = this.missileMesh && this.missileMesh.userData
+                ? this.missileMesh.userData.originMesh
+                : null;
+            emitCombatEvent( 'missile_expired', {
+                missileId: this.missileMesh && this.missileMesh.uuid,
+                attackerName: combatantDisplayName( originMesh ),
+                defenderName: combatantDisplayName( this.originalTargetMesh ),
+                wasDiverted: this.divertedAt > 0,
+                reacquiredAt: this.reacquiredAt,
+            }, now );
+            return { expired: true, reacquired };
         }
 
         const dt = Math.max( 0, deltaSeconds );
@@ -151,7 +197,7 @@ export default class MissileProjectile extends BaseProjectile {
         }
 
         addScaled( this.position, this.position, this.direction, this.speed * dt );
-        return { expired: false };
+        return { expired: false, reacquired };
     }
 
     /**

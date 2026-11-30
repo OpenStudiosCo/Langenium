@@ -15,7 +15,11 @@ export default class Pirate extends BaseActor {
 
     follow;
 
-    flee;
+    /**
+     * Seek a lateral break point so inbound seekers must yaw (exploit turn limits).
+     * Fleeing straight away from the missile keeps the craft on the seeker's nose.
+     */
+    evadeBreak;
 
     marker;
 
@@ -33,6 +37,8 @@ export default class Pirate extends BaseActor {
     lastDefenceAt: number = 0;
     defenceCooldownMs: number = 2200;
     evadeUntil: number = 0;
+    /** World units to the side of the craft for an evade break. */
+    evadeBreakDistance: number = 240;
 
     constructor( mesh, scene ) {
         super( mesh, scene );
@@ -52,9 +58,9 @@ export default class Pirate extends BaseActor {
             this.follow = new YUKA.FollowPathBehavior( this.path );
             this.entity.steering.add( this.follow );
 
-            this.flee = new YUKA.FleeBehavior( new YUKA.Vector3(), 180 );
-            this.flee.active = false;
-            this.entity.steering.add( this.flee );
+            this.evadeBreak = new YUKA.SeekBehavior( new YUKA.Vector3() );
+            this.evadeBreak.active = false;
+            this.entity.steering.add( this.evadeBreak );
 
             this.pursue = null;
             this.targets = new Map();
@@ -117,17 +123,17 @@ export default class Pirate extends BaseActor {
     }
 
     /**
-     * Shared threat rules: delayed reaction, chance-based decoy, temporary flee.
+     * Shared threat rules: delayed reaction, chance-based decoy, temporary break turn.
      */
     updateDefence( delta ) {
-        const now = l.current_scene.stats.currentTime;
+        const now = this.getCombatNow();
         const inbound = this.getIncomingMissiles();
         const threatened = inbound.length > 0;
 
         if ( ! threatened ) {
             this.threatNoticedAt = 0;
-            if ( now > this.evadeUntil && this.flee ) {
-                this.flee.active = false;
+            if ( now > this.evadeUntil && this.evadeBreak ) {
+                this.evadeBreak.active = false;
             }
             return;
         }
@@ -146,15 +152,11 @@ export default class Pirate extends BaseActor {
 
         this.lastDefenceAt = now;
 
-        // Evade: flee from the nearest inbound missile for a short window.
+        // Evade: break perpendicular to the approach so the seeker must yaw.
         const nearest = this.nearestMissile( inbound );
-        if ( nearest && this.flee ) {
-            this.flee.target.set(
-                nearest.position.x,
-                nearest.position.y,
-                nearest.position.z
-            );
-            this.flee.active = true;
+        if ( nearest && this.evadeBreak ) {
+            this.setEvadeBreakTarget( nearest );
+            this.evadeBreak.active = true;
             if ( this.follow ) {
                 this.follow.active = false;
             }
@@ -166,7 +168,8 @@ export default class Pirate extends BaseActor {
 
         // Decoy: same deploy path as the player; chance avoids perfect defence.
         // Dev override: l.config.settings.forceAiCountermeasures = true
-        const forceDeploy = l.config
+        const forceDeploy = typeof l !== 'undefined'
+            && l.config
             && l.config.settings
             && l.config.settings.forceAiCountermeasures;
         if ( forceDeploy || Math.random() <= this.decoyDeployChance ) {
@@ -179,9 +182,14 @@ export default class Pirate extends BaseActor {
         let bestDist = Infinity;
         for ( let i = 0; i < missiles.length; i++ ) {
             const missile = missiles[ i ];
-            const dx = missile.position.x - this.mesh.position.x;
-            const dy = missile.position.y - this.mesh.position.y;
-            const dz = missile.position.z - this.mesh.position.z;
+            const pos = ( missile.userData && missile.userData.object && missile.userData.object.position )
+                || missile.position;
+            if ( ! pos ) {
+                continue;
+            }
+            const dx = pos.x - this.mesh.position.x;
+            const dy = pos.y - this.mesh.position.y;
+            const dz = pos.z - this.mesh.position.z;
             const dist = dx * dx + dy * dy + dz * dz;
             if ( dist < bestDist ) {
                 bestDist = dist;
@@ -191,24 +199,53 @@ export default class Pirate extends BaseActor {
         return best;
     }
 
+    /**
+     * Aim SeekBehavior at a point beside the craft relative to the inbound bearing.
+     */
+    setEvadeBreakTarget( missile ) {
+        if ( ! this.evadeBreak || ! missile ) {
+            return;
+        }
+        const mpos = ( missile.userData && missile.userData.object && missile.userData.object.position )
+            || missile.position;
+        const craft = this.mesh.position;
+        const ax = craft.x - mpos.x;
+        const az = craft.z - mpos.z;
+        const len = Math.hypot( ax, az ) || 1;
+        // Perpendicular in XZ (right-hand relative to approach).
+        let lx = -az / len;
+        let lz = ax / len;
+        // Prefer the side that continues the craft's current lateral bias.
+        if ( this.entity && this.entity.velocity ) {
+            const sideDot = this.entity.velocity.x * lx + this.entity.velocity.z * lz;
+            if ( sideDot < 0 ) {
+                lx = -lx;
+                lz = -lz;
+            }
+        }
+        const dist = this.evadeBreakDistance;
+        this.evadeBreak.target.set(
+            craft.x + lx * dist,
+            craft.y + 35,
+            craft.z + lz * dist
+        );
+    }
+
     updateCombatSteering() {
-        const now = l.current_scene.stats.currentTime;
+        const now = this.getCombatNow();
         if ( now < this.evadeUntil ) {
-            // Keep flee target on the nearest live inbound missile while evading.
+            // Refresh the break point against the live inbound while evading.
             const inbound = this.getIncomingMissiles();
             const nearest = this.nearestMissile( inbound );
-            if ( nearest && this.flee ) {
-                this.flee.target.set(
-                    nearest.position.x,
-                    nearest.position.y,
-                    nearest.position.z
-                );
+            if ( nearest && this.evadeBreak ) {
+                this.setEvadeBreakTarget( nearest );
+                this.evadeBreak.active = true;
             }
             return;
         }
 
-        if ( this.flee ) {
-            this.flee.active = false;
+        if ( this.evadeBreak ) {
+            this.evadeBreak.active = false;
         }
 
         const player = l.scenograph.actors && l.scenograph.actors.player;

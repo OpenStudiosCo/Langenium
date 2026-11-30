@@ -5,11 +5,11 @@
  */
 
 import {
-    Vec3,
     addScaled,
     copyVec,
     vec3,
-} from '../../combat/vectors';
+} from '../../combat/vectors.ts';
+import type { Vec3 } from '../../combat/vectors.ts';
 
 export type DecoyConfig = {
     lifetimeMs: number;

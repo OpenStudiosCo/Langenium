@@ -6,9 +6,11 @@
 export type CombatEventType =
     | 'countermeasure_deployed'
     | 'missile_diverted'
+    | 'missile_reacquired'
     | 'decoy_intercepted'
     | 'decoy_expired'
     | 'missile_hit'
+    | 'missile_expired'
     | 'aircraft_destroyed'
     | 'aircraft_respawned';
 

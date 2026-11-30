@@ -6,23 +6,22 @@
 
 import DecoyBeacon, {
     DEFAULT_DECOY_CONFIG,
-    DecoyConfig,
-} from '../objects/projectiles/decoyBeacon';
+} from '../objects/projectiles/decoyBeacon.ts';
+import type { DecoyConfig } from '../objects/projectiles/decoyBeacon.ts';
 import {
     cross,
     distance,
     normalize,
     vec3,
-    Vec3,
-} from '../combat/vectors';
+} from '../combat/vectors.ts';
+import type { Vec3 } from '../combat/vectors.ts';
 import {
     isHostileMissile,
     missileEligibleForDivert,
     missilesTargeting,
-} from '../combat/threats';
-import { emitCombatEvent } from '../combat/events';
-import { combatantDisplayName } from '../combat/naming';
-
+} from '../combat/threats.ts';
+import { emitCombatEvent } from '../combat/events.ts';
+import { combatantDisplayName } from '../combat/naming.ts';
 export type CountermeasureConfig = {
     maxCharges: number;
     cooldownMs: number;

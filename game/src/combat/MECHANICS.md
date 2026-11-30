@@ -1,6 +1,8 @@
 # Combat mechanics — missile evasion and countermeasures
 
-Shared game-core rules used by player and AI aircraft. Client code presents state and input only.
+Shared game-core rules used by player and AI aircraft.
+
+**Ownership split:** Guidance, divert, damage and charge/cooldown rules live in the game core. The client owns the simulation tick (calling `simulate` / `hitCalculation`), the live missile registry, decoy mesh presentation, and end-of-life mesh disposal. Presentation must not write seeker identity — that stays in `divertTo` / `resumeOriginalTarget` / `getSeekMesh`.
 
 ## Missile guidance
 
@@ -44,7 +46,7 @@ Game core emits events via [`events.ts`](events.ts). The client drains them each
 | `missile_diverted` | A seeker actually changed guidance onto a decoy |
 | `missile_reacquired` | Decoy expired; seeker resumed the original aircraft |
 | `decoy_intercepted` | Missile proximity-fused on the decoy (neutralised) |
-| `decoy_expired` | Beacon lifetime ended with no intercept (HUD silent) |
+| `decoy_expired` | Beacon lifetime ended with no intercept (not emitted after `decoy_intercepted`; HUD silent) |
 | `missile_hit` | Warhead applied hull damage (`payload.damage`, names) |
 | `missile_expired` | Lifetime ended without a hit (miss) |
 | `aircraft_destroyed` | Hit points reached zero |
@@ -61,6 +63,8 @@ Player: **C** / touch **CM**.
 ## Enemy AI
 
 Pirates use the same `deployCountermeasure()` path with reaction delay and chance (`forceAiCountermeasures` bypasses chance). Under threat they briefly **Seek** a lateral break point (perpendicular to the inbound bearing) so limited-turn seekers must yaw, then resume patrol/pursuit.
+
+`missilesTargeting` still counts seekers diverted onto a decoy as threats to the original craft, because those seekers will reacquire when the beacon dies.
 
 ## Architecture notes for #67
 

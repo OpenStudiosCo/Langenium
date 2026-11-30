@@ -163,7 +163,13 @@ export default class BaseAircraft {
             this.controls.moveLeft = false;
             this.controls.moveRight = false;
             if ( this.mesh.userData.actor && this.mesh.userData.actor.countermeasures ) {
-                this.mesh.userData.actor.countermeasures.resetCharges();
+                const actor = this.mesh.userData.actor;
+                const abandoned = actor.countermeasures.resetCharges();
+                if ( abandoned && typeof actor.disposeDecoy === 'function' ) {
+                    for ( let i = 0; i < abandoned.length; i++ ) {
+                        actor.disposeDecoy( abandoned[ i ] );
+                    }
+                }
             }
 
             const active = l.scenograph.actors.player;

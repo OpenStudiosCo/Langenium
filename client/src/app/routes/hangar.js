@@ -422,7 +422,7 @@ export default class hangarRoute {
             return;
         }
         if ( l.mode === 'single_player' ) {
-            this.preventCityClip();
+            // City clip runs once from scenograph.animate after YUKA updates.
             this.updateEnterPrompt();
         }
     }

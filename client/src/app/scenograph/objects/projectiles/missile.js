@@ -250,7 +250,12 @@ export default class Missile {
             const sim = projectile.simulate( dt, now );
             l.scenograph.objects.projectiles.missile.applyGuidanceToMesh( missile );
 
-            const [ hit, targetDestroyed ] = projectile.hitCalculation();
+            // Lifetime expiry already resolved the missile — do not also fuse.
+            let hit = false;
+            let targetDestroyed = false;
+            if ( ! sim.expired ) {
+                [ hit, targetDestroyed ] = projectile.hitCalculation();
+            }
 
             if ( targetDestroyed && projectile.originalTargetMesh ) {
                 destroyedTargets.add( projectile.originalTargetMesh.uuid );

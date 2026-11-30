@@ -20,6 +20,7 @@ import {
 } from '@/scenograph/overlays/hull_integrity.js';
 import { missilesTargeting } from '#/game/src/combat/threats';
 import { drainCombatEvents } from '#/game/src/combat/events';
+import { combatantDisplayName } from '#/game/src/combat/naming';
 import { appendCombatEventsToLog } from '@/ui/combat_log.js';
 
 /**
@@ -667,6 +668,31 @@ export default class HeadsUpDisplay {
         this.combatFeedbackPriority = priority;
     }
 
+    /**
+     * True when a combat event name refers to the local player craft.
+     */
+    isLocalPlayerCombatName( name ) {
+        if ( ! name ) {
+            return false;
+        }
+        return combatantDisplayName( this.getPlayerMesh() ) === String( name );
+    }
+
+    /**
+     * HUD toasts are player-facing; the combat log still records every event.
+     */
+    eventConcernsLocalPlayer( event ) {
+        const payload = event && event.payload ? event.payload : {};
+        if ( event.type === 'countermeasure_deployed' ) {
+            return this.isLocalPlayerCombatName( payload.ownerName );
+        }
+        if ( event.type === 'missile_diverted' || event.type === 'decoy_intercepted' ) {
+            return this.isLocalPlayerCombatName( payload.attackerName )
+                || this.isLocalPlayerCombatName( payload.defenderName );
+        }
+        return false;
+    }
+
     consumeCombatEvents( now ) {
         const events = drainCombatEvents();
         appendCombatEventsToLog( events );
@@ -685,6 +711,9 @@ export default class HeadsUpDisplay {
 
         for ( let i = 0; i < events.length; i++ ) {
             const event = events[ i ];
+            if ( ! this.eventConcernsLocalPlayer( event ) ) {
+                continue;
+            }
             if ( event.type === 'missile_diverted' ) {
                 this.showCombatFeedback( 'MISSILE DIVERTED', 3, 1800, now );
             }

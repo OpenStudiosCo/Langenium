@@ -223,9 +223,6 @@ export default class Countermeasures {
                 continue;
             }
 
-            if ( decoy.mesh ) {
-                missile.userData.destMesh = decoy.mesh;
-            }
             decoy.markAttracted( now );
             diverted += 1;
 
@@ -254,8 +251,12 @@ export default class Countermeasures {
                 living.push( decoy );
             }
             else {
+                // Intercept already called expire() — do not also emit decoy_expired.
+                const wasIntercepted = decoy.expired;
                 decoy.expire();
-                emitCombatEvent( 'decoy_expired', { decoyId: decoy.id }, now );
+                if ( ! wasIntercepted ) {
+                    emitCombatEvent( 'decoy_expired', { decoyId: decoy.id }, now );
+                }
                 expired.push( decoy );
             }
         }
@@ -263,11 +264,26 @@ export default class Countermeasures {
         return expired;
     }
 
-    public resetCharges(): void {
+    /**
+     * Restore charges and abandon live decoys (e.g. on death).
+     *
+     * Expires each beacon and returns them so the caller can dispose presentation.
+     * Does not emit decoy_expired — death cleanup is not a natural lifetime end.
+     */
+    public resetCharges(): DecoyBeacon[] {
+        const abandoned = [];
+        for ( let i = 0; i < this.decoys.length; i++ ) {
+            const decoy = this.decoys[ i ];
+            if ( ! decoy.expired ) {
+                decoy.expire();
+            }
+            abandoned.push( decoy );
+        }
         this.charges = this.config.maxCharges;
         this.lastDeployAt = -Infinity;
         this.decoys = [];
         this.lastDeployResult = null;
+        return abandoned;
     }
 
 }

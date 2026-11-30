@@ -46,6 +46,13 @@ export function missilesTargeting( targetMesh, activeMissiles: any[] = [] ): any
             : missile.userData.destMesh;
         if ( seekMesh === targetMesh ) {
             inbound.push( missile );
+            continue;
+        }
+
+        // Decoys buy time; seekers reacquire when the beacon dies. Keep the
+        // original target threatened so AI defence and HUD warnings stay honest.
+        if ( projectile.decoy && projectile.originalTargetMesh === targetMesh ) {
+            inbound.push( missile );
         }
     }
     return inbound;

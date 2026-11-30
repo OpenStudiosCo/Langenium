@@ -25,11 +25,13 @@ const { combatantDisplayName } = await import( href( 'src/combat/naming.ts' ) );
 const {
     missileEligibleForDivert,
     isHostileMissile,
+    missilesTargeting,
 } = await import( href( 'src/combat/threats.ts' ) );
 const MissileProjectile = ( await import( href( 'src/objects/projectiles/missile.ts' ) ) ).default;
 const DecoyBeacon = ( await import( href( 'src/objects/projectiles/decoyBeacon.ts' ) ) ).default;
 const Countermeasures = ( await import( href( 'src/systems/countermeasures.ts' ) ) ).default;
 
+// Log formatting lives in the client; imported here only to assert event→line contracts.
 const clientRoot = path.resolve( root, '../client/src/app/ui' );
 const { formatCombatLogLine } = await import(
     pathToFileURL( path.join( clientRoot, 'combat_log.js' ) ).href
@@ -73,7 +75,11 @@ function stepUntil( projectile, { dt = 1 / 60, maxSteps = 600, start = 0, until 
     for ( let i = 0; i < maxSteps; i++ ) {
         now += dt * 1000;
         last = projectile.simulate( dt, now );
-        const [ hit ] = projectile.hitCalculation();
+        // Match client: skip fuse after lifetime expiry so both events cannot fire.
+        let hit = false;
+        if ( ! last.expired ) {
+            [ hit ] = projectile.hitCalculation();
+        }
         if ( until( { now, hit, ...last, projectile } ) ) {
             return { now, hit, ...last, steps: i + 1 };
         }
@@ -197,7 +203,28 @@ clearCombatEvents();
     } );
     assert.equal( result.hit, true );
     assert.equal( decoy.expired, true );
-    assert.ok( drainCombatEvents().some( ( e ) => e.type === 'decoy_intercepted' ) );
+    const interceptEvents = drainCombatEvents();
+    assert.ok( interceptEvents.some( ( e ) => e.type === 'decoy_intercepted' ) );
+    assert.equal(
+        interceptEvents.some( ( e ) => e.type === 'decoy_expired' ),
+        false,
+        'intercept must not emit decoy_expired'
+    );
+
+    // Countermeasures.update must not emit decoy_expired for an intercepted beacon.
+    const cm = new Countermeasures( defender, {
+        decoy: { lifetimeMs: 5000, divertRange: 900, ejectSpeed: 0 },
+    } );
+    cm.decoys = [ decoy ];
+    clearCombatEvents();
+    const removed = cm.update( result.now + 16, 1 / 60 );
+    assert.equal( removed.length, 1 );
+    assert.equal( cm.decoys.length, 0 );
+    assert.equal(
+        drainCombatEvents().some( ( e ) => e.type === 'decoy_expired' ),
+        false,
+        'update after intercept must not emit decoy_expired'
+    );
 }
 
 // --- decoy expiration → reacquire original target ---
@@ -327,6 +354,40 @@ clearCombatEvents();
     assert.equal( cm.decoys.length, 0 );
 }
 
+// --- resetCharges expires live decoys for disposal ---
+{
+    clearCombatEvents();
+    const defender = meshAt( 0, 0, 0 );
+    const attacker = meshAt( 0, 0, 100, { standing: 1 } );
+    const missile = new MissileProjectile();
+    missile.launch( vec3( 0, 0, 80 ), vec3( 0, 0, -1 ), defender, 0 );
+    const wrapper = wrapMissile( missile, attacker, defender );
+
+    const cm = new Countermeasures( defender, {
+        decoy: { lifetimeMs: 5000, divertRange: 900, ejectSpeed: 20 },
+    } );
+    const deploy = cm.deploy( 0, [ wrapper ] );
+    assert.ok( deploy );
+    assert.ok( missile.decoy );
+    assert.equal( cm.decoys.length, 1 );
+
+    const abandoned = cm.resetCharges();
+    assert.equal( abandoned.length, 1 );
+    assert.equal( abandoned[ 0 ].expired, true );
+    assert.equal( cm.decoys.length, 0 );
+    assert.equal( cm.charges, cm.config.maxCharges );
+    assert.equal(
+        drainCombatEvents().some( ( e ) => e.type === 'decoy_expired' ),
+        false,
+        'death cleanup must not emit decoy_expired'
+    );
+
+    // Next simulate reacquires once the abandoned decoy is expired.
+    const step = missile.simulate( 1 / 60, 100 );
+    assert.equal( step.reacquired, true );
+    assert.equal( missile.decoy, null );
+}
+
 // --- decoy update cleans expired beacons ---
 {
     clearCombatEvents();
@@ -358,6 +419,36 @@ clearCombatEvents();
     const end = missile.simulate( 1 / 60, 150 );
     assert.equal( end.expired, true );
     assert.ok( drainCombatEvents().some( ( e ) => e.type === 'missile_expired' ) );
+}
+
+// --- diverted seekers remain a latent threat to the original target ---
+{
+    const defender = meshAt( 0, 0, 0, { standing: 0 } );
+    const attacker = meshAt( 0, 0, 100, { standing: 1 } );
+    const missile = new MissileProjectile();
+    missile.launch( vec3( 0, 0, 80 ), vec3( 0, 0, -1 ), defender, 0 );
+    const wrapper = wrapMissile( missile, attacker, defender );
+
+    assert.equal( missilesTargeting( defender, [ wrapper ] ).length, 1 );
+
+    const decoy = new DecoyBeacon(
+        'latent',
+        vec3( 40, 0, 0 ),
+        vec3( 0, 0, 0 ),
+        defender,
+        0,
+        { lifetimeMs: 5000, divertRange: 900, ejectSpeed: 0 }
+    );
+    assert.equal( missile.divertTo( decoy, 10 ), true );
+    assert.equal(
+        missilesTargeting( defender, [ wrapper ] ).length,
+        1,
+        'diverted missile should still threaten the original target'
+    );
+
+    missile.simulate( 1 / 60, 6000 );
+    assert.equal( missile.decoy, null );
+    assert.equal( missilesTargeting( defender, [ wrapper ] ).length, 1 );
 }
 
 // --- turn limit during diversion (real projectile) ---

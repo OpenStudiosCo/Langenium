@@ -86,16 +86,7 @@ export default class Decoy {
             decoy.trail = l.current_scene.effects.trail.createTrail( root, 0, 0, 0 );
         }
 
-        // Point already-diverted missiles at the presentation mesh.
-        const missiles = l.scenograph.objects.projectiles.missile.active || [];
-        for ( let i = 0; i < missiles.length; i++ ) {
-            const projectile = missiles[ i ].userData.object;
-            if ( projectile && projectile.decoy === decoy ) {
-                missiles[ i ].userData.destMesh = root;
-                projectile.seekMesh = root;
-            }
-        }
-
+        // Guidance follows decoy.position; getSeekMesh picks up decoy.mesh lazily.
         return decoy;
     }
 

@@ -72,6 +72,13 @@ export default class MissileProjectile extends BaseProjectile {
 
     public getSeekMesh(): any {
         if ( this.decoy && this.decoy.mesh ) {
+            // Lazy-bind once the client presents the beacon mesh.
+            if ( this.seekMesh !== this.decoy.mesh ) {
+                this.seekMesh = this.decoy.mesh;
+                if ( this.missileMesh && this.missileMesh.userData ) {
+                    this.missileMesh.userData.destMesh = this.decoy.mesh;
+                }
+            }
             return this.decoy.mesh;
         }
         return this.seekMesh;
@@ -95,9 +102,12 @@ export default class MissileProjectile extends BaseProjectile {
     /**
      * Divert seeker onto a decoy beacon (physical retarget, not a cancel).
      *
+     * Guidance follows decoy.position even before a presentation mesh exists.
+     * Pass the same scene clock used by simulate(); do not fall back to Date.now().
+     *
      * @returns true when guidance target actually changed to this decoy.
      */
-    public divertTo( decoy: DecoyBeacon, now: number = 0 ): boolean {
+    public divertTo( decoy: DecoyBeacon, now: number ): boolean {
         if ( ! decoy ) {
             return false;
         }
@@ -106,8 +116,11 @@ export default class MissileProjectile extends BaseProjectile {
         }
         this.decoy = decoy;
         this.seekMesh = decoy.mesh || null;
+        if ( decoy.mesh && this.missileMesh && this.missileMesh.userData ) {
+            this.missileMesh.userData.destMesh = decoy.mesh;
+        }
         this.tracking = true;
-        this.divertedAt = now || this._nowHint || Date.now();
+        this.divertedAt = now;
         this.reacquiredAt = 0;
         return true;
     }

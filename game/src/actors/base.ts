@@ -173,7 +173,7 @@ export default class BaseActor {
         const result = this.countermeasures.deploy( clock, active );
         if ( result && result.decoy ) {
             this.presentDecoy( result.decoy );
-            // Late-bind destMesh + catch any missiles that entered range during present().
+            // Catch any missiles that entered range during present().
             const extra = this.countermeasures.divertNearbyMissiles( result.decoy, active, clock );
             result.diverted += extra;
         }

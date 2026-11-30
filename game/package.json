@@ -6,7 +6,7 @@
     "test": "tests"
   },
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "node --experimental-strip-types tests/missile_guidance.test.mjs"
   },
   "keywords": [],
   "author": "",

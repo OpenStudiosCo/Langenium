@@ -1,6 +1,6 @@
 /**
  * @name            GameLog
- * @description     Session feed for events and dialog; compact overlay shows events only
+ * @description     Session feed for events, combat and dialog; compact overlay is filterable
  * @namespace       l.ui.gameLog
  * @memberof        l.ui
  * @global
@@ -10,6 +10,12 @@ import { formatPower } from '#/game/src/items/langeniumCrystal';
 import { itemIconUrl } from '@/ui/item_icon.js';
 
 const MAX_ENTRIES = 10000;
+const COMPACT_FILTERS = [ 'all', 'events', 'combat' ];
+const FILTER_LABELS = {
+    all: 'All',
+    events: 'Events',
+    combat: 'Combat',
+};
 
 export default class GameLog {
 
@@ -17,21 +23,27 @@ export default class GameLog {
     nextId;
     compactRoot;
     compactFeed;
+    compactFilterButton;
     fullRoot;
     fullBody;
     fullTabs;
     stickToBottom;
     activeTab;
+    compactFilter;
 
     constructor() {
         this.entries = [];
         this.nextId = 1;
         this.stickToBottom = true;
-        this.activeTab = 'events';
+        this.activeTab = 'all';
+        this.compactFilter = 'all';
 
         this.compactRoot = document.querySelector( '#game_log' );
         this.compactFeed = this.compactRoot
             ? this.compactRoot.querySelector( '[data-game-log="feed"]' )
+            : null;
+        this.compactFilterButton = this.compactRoot
+            ? this.compactRoot.querySelector( '[data-game-log="filter"]' )
             : null;
         this.fullRoot = document.querySelector( '#game_log_full' );
         this.fullBody = this.fullRoot
@@ -43,6 +55,10 @@ export default class GameLog {
 
         if ( this.compactRoot ) {
             this.compactRoot.addEventListener( 'click', ( event ) => {
+                if ( event.target.closest( '[data-action="cycle-log-filter"]' ) ) {
+                    this.cycleCompactFilter();
+                    return;
+                }
                 if ( event.target.closest( '[data-action="open-game-log"]' ) ) {
                     this.openFull();
                 }
@@ -79,6 +95,8 @@ export default class GameLog {
             event.preventDefault();
             this.hideFull();
         } );
+
+        this.syncCompactFilterButton();
     }
 
     /**
@@ -124,7 +142,7 @@ export default class GameLog {
     }
 
     /**
-     * Combat feed — compact overlay, Combat / Events / All tabs.
+     * Combat feed — compact Combat / All filters and Combat / All popup tabs only.
      */
     appendCombat( text ) {
         const trimmed = ( text || '' ).toString().trim();
@@ -214,7 +232,11 @@ export default class GameLog {
             return;
         }
         this.fullRoot.hidden = false;
-        this.setTab( this.activeTab || 'events' );
+        // Open on the compact filter when it maps to a popup tab.
+        const openTab = this.compactFilter === 'events' || this.compactFilter === 'combat'
+            ? this.compactFilter
+            : ( this.activeTab || 'all' );
+        this.setTab( openTab );
         const close = this.fullRoot.querySelector( '[data-action="close-game-log"]' );
         if ( close ) {
             close.focus();
@@ -233,8 +255,8 @@ export default class GameLog {
     }
 
     setTab( tab ) {
-        const allowed = { events: true, combat: true, messages: true, all: true };
-        const next = allowed[ tab ] ? tab : 'events';
+        const allowed = { all: true, events: true, combat: true, messages: true };
+        const next = allowed[ tab ] ? tab : 'all';
         this.activeTab = next;
 
         for ( const button of this.fullTabs ) {
@@ -244,6 +266,50 @@ export default class GameLog {
         }
 
         this.renderFull();
+    }
+
+    /**
+     * Cycle compact feed: All → Events → Combat → All.
+     */
+    cycleCompactFilter() {
+        const index = COMPACT_FILTERS.indexOf( this.compactFilter );
+        const next = COMPACT_FILTERS[ ( index + 1 ) % COMPACT_FILTERS.length ];
+        this.setCompactFilter( next );
+    }
+
+    setCompactFilter( filter ) {
+        const next = COMPACT_FILTERS.includes( filter ) ? filter : 'all';
+        this.compactFilter = next;
+        this.syncCompactFilterButton();
+        this.renderCompact( true );
+    }
+
+    syncCompactFilterButton() {
+        if ( ! this.compactFilterButton ) {
+            return;
+        }
+        const label = FILTER_LABELS[ this.compactFilter ] || 'All';
+        this.compactFilterButton.dataset.logFilter = this.compactFilter;
+        this.compactFilterButton.setAttribute(
+            'aria-label',
+            'Log filter: ' + label + '. Click to cycle'
+        );
+
+        const icons = this.compactFilterButton.querySelectorAll( '[data-log-filter-icon]' );
+        for ( const icon of icons ) {
+            const match = icon.dataset.logFilterIcon === this.compactFilter;
+            icon.hidden = ! match;
+        }
+    }
+
+    matchesCompactFilter( entry ) {
+        if ( this.compactFilter === 'events' ) {
+            return entry.channel === 'event';
+        }
+        if ( this.compactFilter === 'combat' ) {
+            return entry.channel === 'combat';
+        }
+        return entry.channel === 'event' || entry.channel === 'combat';
     }
 
     /**
@@ -266,6 +332,9 @@ export default class GameLog {
         this.entries = [];
         this.nextId = 1;
         this.stickToBottom = true;
+        this.compactFilter = 'all';
+        this.activeTab = 'all';
+        this.syncCompactFilterButton();
 
         if ( this.compactFeed ) {
             this.compactFeed.textContent = '';
@@ -305,7 +374,7 @@ export default class GameLog {
             return;
         }
 
-        if ( entry.channel === 'event' || entry.channel === 'combat' ) {
+        if ( this.matchesCompactFilter( entry ) ) {
             this.appendRow( this.compactFeed, entry, true );
         }
         if ( this.isFullOpen() && this.matchesTab( entry, this.activeTab ) ) {
@@ -324,8 +393,8 @@ export default class GameLog {
         if ( tab === 'combat' ) {
             return entry.channel === 'combat';
         }
-        // Events tab includes general session events and combat.
-        return entry.channel === 'event' || entry.channel === 'combat';
+        // Events is session events only — combat has its own tab.
+        return entry.channel === 'event';
     }
 
     renderCompact( force ) {
@@ -335,7 +404,7 @@ export default class GameLog {
         const pin = force || this.stickToBottom;
         this.compactFeed.textContent = '';
         for ( const entry of this.entries ) {
-            if ( entry.channel !== 'event' && entry.channel !== 'combat' ) {
+            if ( ! this.matchesCompactFilter( entry ) ) {
                 continue;
             }
             this.appendRow( this.compactFeed, entry, false );

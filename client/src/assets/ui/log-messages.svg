@@ -1,0 +1,5 @@
+<svg class="log-messages-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+    <!-- Speech panel  dialog / messages -->
+    <path d="M5.2 5.8h13.6c.9 0 1.6.7 1.6 1.6v7.2c0 .9-.7 1.6-1.6 1.6H11L7.4 19.4v-3.2H5.2c-.9 0-1.6-.7-1.6-1.6V7.4c0-.9.7-1.6 1.6-1.6z" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linejoin="round"/>
+    <path d="M8.2 9.6h7.6M8.2 12.4h5.4" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/>
+</svg>

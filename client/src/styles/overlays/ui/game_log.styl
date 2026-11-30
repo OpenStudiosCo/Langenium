@@ -26,10 +26,40 @@
         align-items: flex-end
         gap: 0.45rem
 
-    .game_log_open
+    .game_log_tools
         flex: 0 0 auto
         order: 0
+        display: flex
+        flex-direction: column
+        align-items: stretch
+        gap: 0.25rem
         pointer-events: auto
+
+    .game_log_filter
+        flex: 0 0 auto
+        gap: 0
+        padding: 0.2rem 0.25rem 0.1rem
+        color: #fff
+        text-shadow: 0 2px 12px rgba(0, 10, 40, 0.55)
+        opacity: 0.95
+
+    .game_log_filter_icon
+        display: inline-flex
+        align-items: center
+        justify-content: center
+        width: 1.25em
+        height: 1.25em
+
+        &[hidden]
+            display: none
+
+        svg
+            display: block
+            width: 100%
+            height: 100%
+
+    .game_log_open
+        flex: 0 0 auto
         gap: 0
         padding: 0.2rem 0.25rem 0.1rem
         color: #fff
@@ -143,6 +173,9 @@
         line-height: 1.1
         text-transform: uppercase
         cursor: pointer
+        display: inline-flex
+        align-items: center
+        gap: 0.35rem
 
         &:hover,
         &:focus-visible
@@ -153,6 +186,22 @@
             color: #fff
             text-shadow: 0 0 10px rgba(255, 255, 255, 0.35)
             border-bottom: 1px solid rgba(255, 255, 255, 0.75)
+
+    .game_log_tab_icon
+        display: inline-flex
+        align-items: center
+        justify-content: center
+        width: 1.05em
+        height: 1.05em
+        flex: 0 0 auto
+
+        svg
+            display: block
+            width: 100%
+            height: 100%
+
+    .game_log_tab_label
+        flex: 0 0 auto
 
     .game_log_full_body
         flex: 1 1 auto

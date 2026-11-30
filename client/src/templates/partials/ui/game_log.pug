@@ -1,19 +1,45 @@
-//- Session game log — compact event feed above controls, full window with tabs.
+//- Session game log — compact feed with channel filter, full window with tabs.
 #game_log(hidden aria-live='polite')
     .game_log_panel
-        button.game_log_open.window_action(type='button' data-action='open-game-log' aria-label='Open full game log')
-            span.game_log_open_icon(aria-hidden='true')
-                include ../../../assets/ui/scroll.svg
+        .game_log_tools
+            button.game_log_filter.window_action(
+                type='button'
+                data-action='cycle-log-filter'
+                data-game-log='filter'
+                data-log-filter='all'
+                aria-label='Log filter: All. Click to cycle'
+            )
+                span.game_log_filter_icon(data-log-filter-icon='all' aria-hidden='true')
+                    include ../../../assets/ui/log-all.svg
+                span.game_log_filter_icon(data-log-filter-icon='events' hidden aria-hidden='true')
+                    include ../../../assets/ui/log-events.svg
+                span.game_log_filter_icon(data-log-filter-icon='combat' hidden aria-hidden='true')
+                    include ../../../assets/ui/log-combat.svg
+            button.game_log_open.window_action(type='button' data-action='open-game-log' aria-label='Open full game log')
+                span.game_log_open_icon(aria-hidden='true')
+                    include ../../../assets/ui/scroll.svg
         .game_log_feed(data-game-log='feed' tabindex='0')
 
 #game_log_full(hidden)
     .game_log_full_frame.window(role='dialog' aria-modal='true' aria-labelledby='game_log_full_title')
         p#game_log_full_title.window_title Game log
         .game_log_tabs(role='tablist' aria-label='Log sections')
-            button.game_log_tab.is-active(type='button' role='tab' aria-selected='true' data-log-tab='events') Events
-            button.game_log_tab(type='button' role='tab' aria-selected='false' data-log-tab='combat') Combat
-            button.game_log_tab(type='button' role='tab' aria-selected='false' data-log-tab='messages') Messages
-            button.game_log_tab(type='button' role='tab' aria-selected='false' data-log-tab='all') All
+            button.game_log_tab.is-active(type='button' role='tab' aria-selected='true' data-log-tab='all' aria-label='All')
+                span.game_log_tab_icon(aria-hidden='true')
+                    include ../../../assets/ui/log-all.svg
+                span.game_log_tab_label All
+            button.game_log_tab(type='button' role='tab' aria-selected='false' data-log-tab='events' aria-label='Events')
+                span.game_log_tab_icon(aria-hidden='true')
+                    include ../../../assets/ui/log-events.svg
+                span.game_log_tab_label Events
+            button.game_log_tab(type='button' role='tab' aria-selected='false' data-log-tab='combat' aria-label='Combat')
+                span.game_log_tab_icon(aria-hidden='true')
+                    include ../../../assets/ui/log-combat.svg
+                span.game_log_tab_label Combat
+            button.game_log_tab(type='button' role='tab' aria-selected='false' data-log-tab='messages' aria-label='Messages')
+                span.game_log_tab_icon(aria-hidden='true')
+                    include ../../../assets/ui/log-messages.svg
+                span.game_log_tab_label Messages
         .game_log_full_body.dialog_text(data-game-log='full' role='tabpanel')
         .game_log_full_actions
             button.game_log_full_close.window_action.dialog_action(type='button' data-action='close-game-log') Close

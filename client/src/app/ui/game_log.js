@@ -16,6 +16,12 @@ const FILTER_LABELS = {
     events: 'Events',
     combat: 'Combat',
 };
+const FILTER_HINTS = {
+    all: 'Showing all',
+    events: 'Showing events',
+    combat: 'Showing combat',
+};
+const FILTER_HINT_MS = 1800;
 
 export default class GameLog {
 
@@ -24,6 +30,8 @@ export default class GameLog {
     compactRoot;
     compactFeed;
     compactFilterButton;
+    compactViewHint;
+    viewHintTimer;
     fullRoot;
     fullBody;
     fullTabs;
@@ -37,6 +45,7 @@ export default class GameLog {
         this.stickToBottom = true;
         this.activeTab = 'all';
         this.compactFilter = 'all';
+        this.viewHintTimer = 0;
 
         this.compactRoot = document.querySelector( '#game_log' );
         this.compactFeed = this.compactRoot
@@ -44,6 +53,9 @@ export default class GameLog {
             : null;
         this.compactFilterButton = this.compactRoot
             ? this.compactRoot.querySelector( '[data-game-log="filter"]' )
+            : null;
+        this.compactViewHint = this.compactRoot
+            ? this.compactRoot.querySelector( '[data-game-log="view-hint"]' )
             : null;
         this.fullRoot = document.querySelector( '#game_log_full' );
         this.fullBody = this.fullRoot
@@ -274,14 +286,17 @@ export default class GameLog {
     cycleCompactFilter() {
         const index = COMPACT_FILTERS.indexOf( this.compactFilter );
         const next = COMPACT_FILTERS[ ( index + 1 ) % COMPACT_FILTERS.length ];
-        this.setCompactFilter( next );
+        this.setCompactFilter( next, true );
     }
 
-    setCompactFilter( filter ) {
+    setCompactFilter( filter, announce = false ) {
         const next = COMPACT_FILTERS.includes( filter ) ? filter : 'all';
         this.compactFilter = next;
         this.syncCompactFilterButton();
         this.renderCompact( true );
+        if ( announce ) {
+            this.announceCompactFilter();
+        }
     }
 
     syncCompactFilterButton() {
@@ -290,6 +305,7 @@ export default class GameLog {
         }
         const label = FILTER_LABELS[ this.compactFilter ] || 'All';
         this.compactFilterButton.dataset.logFilter = this.compactFilter;
+        this.compactFilterButton.title = label;
         this.compactFilterButton.setAttribute(
             'aria-label',
             'Log filter: ' + label + '. Click to cycle'
@@ -300,6 +316,31 @@ export default class GameLog {
             const match = icon.dataset.logFilterIcon === this.compactFilter;
             icon.hidden = ! match;
         }
+    }
+
+    /**
+     * Brief on-feed notice when the compact filter changes (not a session log entry).
+     */
+    announceCompactFilter() {
+        if ( ! this.compactViewHint ) {
+            return;
+        }
+        const hint = FILTER_HINTS[ this.compactFilter ] || 'Showing all';
+        this.compactViewHint.textContent = hint;
+        this.compactViewHint.hidden = false;
+        this.compactViewHint.classList.remove( 'is-fading' );
+
+        if ( this.viewHintTimer ) {
+            clearTimeout( this.viewHintTimer );
+        }
+        this.viewHintTimer = setTimeout( () => {
+            this.compactViewHint.classList.add( 'is-fading' );
+            this.viewHintTimer = setTimeout( () => {
+                this.compactViewHint.hidden = true;
+                this.compactViewHint.classList.remove( 'is-fading' );
+                this.viewHintTimer = 0;
+            }, 280 );
+        }, FILTER_HINT_MS );
     }
 
     matchesCompactFilter( entry ) {
@@ -334,6 +375,14 @@ export default class GameLog {
         this.stickToBottom = true;
         this.compactFilter = 'all';
         this.activeTab = 'all';
+        if ( this.viewHintTimer ) {
+            clearTimeout( this.viewHintTimer );
+            this.viewHintTimer = 0;
+        }
+        if ( this.compactViewHint ) {
+            this.compactViewHint.hidden = true;
+            this.compactViewHint.classList.remove( 'is-fading' );
+        }
         this.syncCompactFilterButton();
 
         if ( this.compactFeed ) {

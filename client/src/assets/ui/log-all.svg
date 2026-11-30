@@ -1,5 +1,7 @@
 <svg class="log-all-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-    <!-- Stacked layers  every channel together -->
-    <path d="M5.2 8.2h13.6M5.2 12h13.6M5.2 15.8h13.6" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round"/>
-    <path d="M7.4 6.2h9.2M7.4 17.8h9.2" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" opacity="0.7"/>
+    <!-- 2×2 tile grid — every channel -->
+    <rect x="4.4" y="4.4" width="6.4" height="6.4" rx="0.8" fill="none" stroke="currentColor" stroke-width="1.55"/>
+    <rect x="13.2" y="4.4" width="6.4" height="6.4" rx="0.8" fill="none" stroke="currentColor" stroke-width="1.55"/>
+    <rect x="4.4" y="13.2" width="6.4" height="6.4" rx="0.8" fill="none" stroke="currentColor" stroke-width="1.55"/>
+    <rect x="13.2" y="13.2" width="6.4" height="6.4" rx="0.8" fill="none" stroke="currentColor" stroke-width="1.55"/>
 </svg>

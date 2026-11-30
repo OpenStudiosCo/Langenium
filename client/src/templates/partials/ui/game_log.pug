@@ -7,6 +7,7 @@
                 data-action='cycle-log-filter'
                 data-game-log='filter'
                 data-log-filter='all'
+                title='All'
                 aria-label='Log filter: All. Click to cycle'
             )
                 span.game_log_filter_icon(data-log-filter-icon='all' aria-hidden='true')
@@ -15,10 +16,12 @@
                     include ../../../assets/ui/log-events.svg
                 span.game_log_filter_icon(data-log-filter-icon='combat' hidden aria-hidden='true')
                     include ../../../assets/ui/log-combat.svg
-            button.game_log_open.window_action(type='button' data-action='open-game-log' aria-label='Open full game log')
+            button.game_log_open.window_action(type='button' data-action='open-game-log' title='Open full game log' aria-label='Open full game log')
                 span.game_log_open_icon(aria-hidden='true')
                     include ../../../assets/ui/scroll.svg
-        .game_log_feed(data-game-log='feed' tabindex='0')
+        .game_log_feed_column
+            p.game_log_view_hint(data-game-log='view-hint' hidden aria-live='polite') Showing all
+            .game_log_feed(data-game-log='feed' tabindex='0')
 
 #game_log_full(hidden)
     .game_log_full_frame.window(role='dialog' aria-modal='true' aria-labelledby='game_log_full_title')

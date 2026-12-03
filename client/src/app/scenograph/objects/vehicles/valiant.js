@@ -11,7 +11,7 @@ import * as THREE from 'three';
  */
 import l from '@/helpers/l.js';
 import { brightenMaterial, proceduralMetalMaterial } from '@/scenograph/materials.js';
-import Afterburner from '@/scenograph/effects/afterburner.js';
+import ExhaustPlume from '@/scenograph/effects/exhaust_plume.js';
 import ValiantObject from '#/game/src/objects/aircraft/valiant';
 
 export default class Valiant {
@@ -40,13 +40,14 @@ export default class Valiant {
     // Object containing elements that drive the ships thruster.
     thruster;
 
-    // TrailRenderer effect showing a trailing effect on the thruster.
+    // Shared cruise / afterburner trail presentation.
+    exhaustPlume;
+
+    // Compatibility aliases mirrored from exhaustPlume for hangar visibility helpers.
     trail;
 
-    // Short flame trail used at cruise speeds.
     cruiseTrail;
 
-    // Bicone shock diamonds + pinched plume sheath along the thruster exhaust.
     afterburner;
 
     // Twin tilt-rotors (Cylinder / Cylinder001) and their articulation state.
@@ -66,7 +67,6 @@ export default class Valiant {
         this._orbitInvRoot = new THREE.Matrix4();
         this._orbitChildToRoot = new THREE.Matrix4();
         this.afterburnerBlend = 0;
-        this.trailAnchor = new THREE.Vector3();
 
         // Visual climb/dive pitch (radians), lerped in updateMesh.
         this.elevationPitch = 0;
@@ -133,7 +133,14 @@ export default class Valiant {
         this.mesh.userData.targetable = true;
 
         this.createThruster();
-        this.afterburner = new Afterburner( this.thruster.container );
+        this.exhaustPlume = new ExhaustPlume( this.mesh, {
+            offsetY: this.trail_position_y,
+            offsetZ: this.trail_position_z,
+            thrusterContainer: this.thruster.container,
+        } );
+        this.trail = this.exhaustPlume.trail;
+        this.cruiseTrail = this.exhaustPlume.cruiseTrail;
+        this.afterburner = this.exhaustPlume.afterburner;
         this.setupRotors();
 
         this.mixer = new THREE.AnimationMixer( this.mesh );
@@ -145,24 +152,6 @@ export default class Valiant {
         this.rotors.actions[ 1 ].play();
 
         //l.current_scene.effects.particles.createShipThruster(this, 1.5, { x: 0, y: 1.2, z: 1.5 });
-
-        // Short flame for cruise speeds.
-        this.cruiseTrail = l.current_scene.effects.trail.createTrail(
-            this.mesh, 0, this.trail_position_y, this.trail_position_z,
-            { trailLength: 4, advanceFrequency: 69, headScale: 0.25, nameSuffix: ' Cruise Trail' }
-        );
-        this.cruiseTrail.mesh.visible = false;
-        this.cruiseTrail.mesh.material.uniforms.headColor.value.w = 0;
-        this.cruiseTrail.mesh.material.uniforms.tailColor.value.w = 0;
-
-        // Soft sheath around the shock diamonds (full 16-node buffer).
-        this.trail = l.current_scene.effects.trail.createTrail(
-            this.mesh, 0, this.trail_position_y, this.trail_position_z,
-            { trailLength: 8, advanceFrequency: 48, headScale: 0.28, nameSuffix: ' Afterburner Trail' }
-        );
-        this.trail.mesh.visible = false;
-        this.trail.mesh.material.uniforms.headColor.value.w = 0;
-        this.trail.mesh.material.uniforms.tailColor.value.w = 0;
 
         this.mesh.userData.object = new ValiantObject( this.mesh );
     }
@@ -662,80 +651,29 @@ export default class Valiant {
     }
 
     animateTrail() {
-        if ( ! this.trail || ! this.cruiseTrail ) {
+        if ( ! this.exhaustPlume ) {
             return;
         }
 
-        let object = this.mesh.userData.object,
-            thrusting = object.airSpeed < 0,
-            speed = Math.abs( object.airSpeed ),
-            // Crossfade short flame → afterburner between 380–420 km/h (HUD @ 60 FPS).
-            fadeIn = 380 / 60,
-            fadeOut = 420 / 60,
-            cruiseCap = object.cruiseForward || ( 400 / 60 ),
-            nodeSpacing = ( 35 / 60 ) * ( 60 / 48 ),
-            blendTarget = 0,
-            cruiseWeight = 0,
-            afterburnerWeight = 0,
-            turbulence = 0,
-            jitter = 0,
-            cruiseJitter = 0.012,
-            traveled = 0,
-            steps = 0,
-            i = 0,
-            // Warm cruise sheath → electric blue afterburner plume.
-            warmHeadR = 1.0,
-            warmHeadG = 0.83,
-            warmHeadB = 0.58,
-            warmTailR = 0.52,
-            warmTailG = 0.16,
-            warmTailB = 0.14,
-            blueHeadR = 0.45,
-            blueHeadG = 0.75,
-            blueHeadB = 1.0,
-            blueTailR = 0.25,
-            blueTailG = 0.45,
-            blueTailB = 0.95,
-            sheathBlend = 0,
-            headR = 0,
-            headG = 0,
-            headB = 0,
-            tailR = 0,
-            tailG = 0,
-            tailB = 0,
-            // Cruise plume stays on during afterburner (~50%); was fully crossfaded off before.
-            cruiseAlpha = 0;
+        const object = this.mesh.userData.object;
+        const thrusting = object.airSpeed < 0;
+        const speed = Math.abs( object.airSpeed );
 
-        if ( speed >= fadeOut ) {
-            blendTarget = 1;
-        }
-        else if ( speed > fadeIn ) {
-            blendTarget = ( speed - fadeIn ) / ( fadeOut - fadeIn );
-        }
-
-        this.afterburnerBlend += ( blendTarget - this.afterburnerBlend ) * 0.15;
-        if ( Math.abs( this.afterburnerBlend - blendTarget ) < 0.002 ) {
-            this.afterburnerBlend = blendTarget;
-        }
-
-        cruiseWeight = 1 - this.afterburnerBlend;
-        afterburnerWeight = this.afterburnerBlend;
-        cruiseAlpha = 0.8 * cruiseWeight + 0.25 * afterburnerWeight;
-
-        // Turbulence only after cruise; gentle at first, then ramps toward maxForward.
-        if ( speed > cruiseCap ) {
-            turbulence = Math.min( 1, ( speed - cruiseCap ) / Math.max( 0.001, object.maxForward - cruiseCap ) );
-        }
-        jitter = turbulence * turbulence * 0.045;
+        this.exhaustPlume.update( {
+            speed,
+            thrusting,
+            cruiseForward: object.cruiseForward || ( 400 / 60 ),
+            maxForward: object.maxForward,
+        } );
+        this.afterburnerBlend = this.exhaustPlume.afterburnerBlend;
 
         if ( thrusting ) {
-            // Cones stay as the hot nozzle core; cylinders stay short so diamonds read clearly.
+            // Valiant-specific video thruster meshes stay here.
             this.animateThruster( object.airSpeed, this.thruster.centralConeBurner, .5, 0 );
             this.animateThruster( object.airSpeed, this.thruster.outerCylBurner, .5, this.afterburnerBlend * 0.25 );
             this.thruster.innerCylBurner.scale.y = 1 + this.afterburnerBlend * 0.35;
             this.thruster.innerCylBurner.position.y = this.afterburnerBlend * 0.12;
 
-            // Fade the solid video tube as afterburner takes over (avoids laser-beam look).
             this.setThrusterOpacity( this.thruster.outerCylBurner, 1 - this.afterburnerBlend * 0.72 );
             this.setThrusterOpacity( this.thruster.innerCylBurner, 1 - this.afterburnerBlend * 0.78 );
             this.setThrusterOpacity( this.thruster.centralConeBurner, 1 - this.afterburnerBlend * 0.15 );
@@ -747,94 +685,12 @@ export default class Valiant {
             this.spinThruster( object.airSpeed, this.thruster.innerCylBurner, 1 );
 
             this.thruster.videoElement.playbackRate = Math.min( 5, 0.25 + speed + this.afterburnerBlend * 2.0 );
-
-            this.mesh.updateMatrixWorld( true );
-
-            sheathBlend = afterburnerWeight;
-            headR = warmHeadR + ( blueHeadR - warmHeadR ) * sheathBlend;
-            headG = warmHeadG + ( blueHeadG - warmHeadG ) * sheathBlend;
-            headB = warmHeadB + ( blueHeadB - warmHeadB ) * sheathBlend;
-            tailR = warmTailR + ( blueTailR - warmTailR ) * sheathBlend;
-            tailG = warmTailG + ( blueTailG - warmTailG ) * sheathBlend;
-            tailB = warmTailB + ( blueTailB - warmTailB ) * sheathBlend;
-
-            // Original cruise plume — stays visible during afterburner (layered under diamonds).
-            if ( cruiseAlpha > 0.01 ) {
-                if ( ! this.cruiseTrail.mesh.visible ) {
-                    this.cruiseTrail.reset();
-                    this.cruiseTrail.lastAdvanceTime = 0;
-                    this.cruiseTrail.mesh.visible = true;
-                }
-                this.cruiseTrail.targetObject.position.set(
-                    ( Math.random() * 2 - 1 ) * cruiseJitter,
-                    this.trail_position_y + ( Math.random() * 2 - 1 ) * cruiseJitter * 0.5,
-                    this.trail_position_z
-                );
-                this.cruiseTrail.mesh.material.uniforms.headColor.value.set( headR, headG, headB, cruiseAlpha );
-                this.cruiseTrail.mesh.material.uniforms.tailColor.value.set( tailR, tailG, tailB, 0.3 * cruiseAlpha );
-                this.cruiseTrail.update();
-            }
-            else {
-                this.cruiseTrail.mesh.material.uniforms.headColor.value.w = 0;
-                this.cruiseTrail.mesh.material.uniforms.tailColor.value.w = 0;
-                this.cruiseTrail.mesh.visible = false;
-            }
-
-            // Longer soft sheath wrapping the shock-diamond chain.
-            if ( afterburnerWeight > 0.01 ) {
-                if ( ! this.trail.mesh.visible ) {
-                    this.trail.reset();
-                    this.trail.lastAdvanceTime = 0;
-                    this.trail.mesh.visible = true;
-                    this.trailAnchor.copy( this.mesh.position );
-                }
-
-                this.trail.targetObject.position.set(
-                    ( Math.random() * 2 - 1 ) * jitter,
-                    this.trail_position_y + ( Math.random() * 2 - 1 ) * jitter * 0.5,
-                    this.trail_position_z
-                );
-
-                // Faint world-space wake; local pinched sheath + diamonds carry the plume.
-                this.trail.mesh.material.uniforms.headColor.value.set( headR, headG, headB, 0.18 * afterburnerWeight );
-                this.trail.mesh.material.uniforms.tailColor.value.set( tailR, tailG, tailB, 0.06 * afterburnerWeight );
-
-                traveled = this.mesh.position.distanceTo( this.trailAnchor );
-                steps = Math.min( 8, Math.floor( traveled / Math.max( 0.05, nodeSpacing ) ) );
-                for ( i = 0; i < steps; i++ ) {
-                    this.trail.advance();
-                }
-                if ( steps > 0 && traveled > 0 ) {
-                    this.trailAnchor.lerp( this.mesh.position, ( steps * nodeSpacing ) / traveled );
-                }
-                this.trail.updateHead();
-                this.trail.geometry.computeBoundingSphere();
-            }
-            else {
-                this.trail.mesh.material.uniforms.headColor.value.w = 0;
-                this.trail.mesh.material.uniforms.tailColor.value.w = 0;
-                this.trail.mesh.visible = false;
-            }
-
-            if ( this.afterburner ) {
-                this.afterburner.update( speed, this.afterburnerBlend, turbulence );
-            }
         }
         else {
-            this.cruiseTrail.mesh.material.uniforms.headColor.value.set( 1.0, 0.83, 0.58, 0 );
-            this.cruiseTrail.mesh.material.uniforms.tailColor.value.set( 0.52, 0.16, 0.14, 0 );
-            this.cruiseTrail.mesh.visible = false;
-            this.trail.mesh.material.uniforms.headColor.value.set( 1.0, 0.83, 0.58, 0 );
-            this.trail.mesh.material.uniforms.tailColor.value.set( 0.52, 0.16, 0.14, 0 );
-            this.trail.mesh.visible = false;
             this.setThrusterOpacity( this.thruster.outerCylBurner, 1 );
             this.setThrusterOpacity( this.thruster.innerCylBurner, 1 );
             this.setThrusterOpacity( this.thruster.centralConeBurner, 1 );
             this.setThrusterOpacity( this.thruster.rearConeBurner, 1 );
-            this.afterburnerBlend = 0;
-            if ( this.afterburner ) {
-                this.afterburner.update( 0, 0 );
-            }
         }
     }
 

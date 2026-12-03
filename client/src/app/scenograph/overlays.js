@@ -13,12 +13,15 @@ import l from '@/helpers/l.js';
 import AxisOrbit from '@/scenograph/overlays/axis_orbit.js';
 import HeadsUpDisplay from '@/scenograph/overlays/heads-up-display.js';
 import Map from '@/scenograph/overlays/map.js';
+import MissileWarnings from '@/scenograph/overlays/missile_warnings.js';
 import Scanners from '@/scenograph/overlays/scanners.js';
 
 export default class Overlays {
     axis_orbit;
 
     hud;
+
+    missile_warnings;
 
     scanners;
 
@@ -63,6 +66,13 @@ export default class Overlays {
         l.current_scene.animation_queue.push(
             l.scenograph.overlays.scanners.animate
         );
+
+        // Inbound missile warning squares.
+        l.scenograph.overlays.missile_warnings = new MissileWarnings();
+        l.current_scene.animation_queue.push(
+            l.scenograph.overlays.missile_warnings.animate
+        );
+
         l.ui.update_queue.push( {
             callback: 'l.scenograph.controls.touch.weapons.update',
             data: []
@@ -102,6 +112,14 @@ export default class Overlays {
                 this.scanners.container.innerHTML = '';
             }
             this.scanners = false;
+        }
+
+        if ( this.missile_warnings ) {
+            drop.add( this.missile_warnings.animate );
+            if ( this.missile_warnings.container ) {
+                this.missile_warnings.container.innerHTML = '';
+            }
+            this.missile_warnings = false;
         }
 
         if ( drop.size ) {

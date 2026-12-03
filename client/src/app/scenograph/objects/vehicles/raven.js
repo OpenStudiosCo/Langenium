@@ -1,6 +1,6 @@
 /**
  * Enemy bot.
- * 
+ *
  * Currently hardcoded to use the Raven aircraft.
  */
 import * as THREE from 'three';
@@ -10,6 +10,7 @@ import * as THREE from 'three';
  */
 import l from '@/helpers/l.js';
 import { brightenMaterial, proceduralMetalMaterial } from '@/scenograph/materials.js';
+import ExhaustPlume from '@/scenograph/effects/exhaust_plume.js';
 import PirateActor from '#/game/src/actors/pirate';
 import RavenObject from '#/game/src/objects/aircraft/raven';
 
@@ -129,17 +130,51 @@ export default class Raven {
         mesh.userData.actor = new PirateActor( mesh, l.current_scene.scene );
         l.scenograph.entityManager.add( mesh.userData.actor.entity );
 
+        // Per-clone exhaust; YUKA steering drives the plume, not airSpeed.
+        mesh.userData.exhaustPlume = new ExhaustPlume( mesh, {
+            offsetY: this.trail_position_y,
+            offsetZ: this.trail_position_z,
+            createThrusterContainer: true,
+        } );
+
         this.instances.push( mesh );
 
         return mesh;
     }
 
     /**
+     * Map YUKA velocity length onto the same units Valiant airSpeed uses for plume blend.
+     */
+    plumeSignalFor( mesh ) {
+        const object = mesh.userData.object;
+        const entity = mesh.userData.actor && mesh.userData.actor.entity;
+        const yukaSpeed = entity && entity.velocity
+            ? entity.velocity.length()
+            : 0;
+        // Pirate maxSpeed is 400 YUKA units; Valiant cruise is 400/60 airSpeed units.
+        const speed = yukaSpeed / 60;
+        const alive = mesh.visible !== false
+            && object
+            && ! object.respawning;
+
+        return {
+            speed,
+            thrusting: alive && speed > 0.15,
+            cruiseForward: object && object.cruiseForward
+                ? object.cruiseForward
+                : ( 400 / 60 ),
+            maxForward: object && object.maxForward
+                ? object.maxForward
+                : ( 18.5 ),
+        };
+    }
+
+    /**
      * Animate hook.
-     * 
+     *
      * This method is called within the main animation loop and
      * therefore must only reference global objects or properties.
-     * 
+     *
      * @method animate
      * @memberof Raven
      * @global
@@ -148,11 +183,23 @@ export default class Raven {
     animate( delta ) {
 
         if ( l.current_scene.settings.game_controls ) {
-            l.scenograph.objects.vehicles.raven.instances.forEach( raven => {
+            const ravenFactory = l.scenograph.objects.vehicles.raven;
+            ravenFactory.instances.forEach( raven => {
                 raven.userData.actor.animate( delta );
+
+                const plume = raven.userData.exhaustPlume;
+                if ( ! plume ) {
+                    return;
+                }
+                if ( raven.visible === false
+                    || ( raven.userData.object && raven.userData.object.respawning ) ) {
+                    plume.hide();
+                    return;
+                }
+                plume.update( ravenFactory.plumeSignalFor( raven ) );
             } );
         }
     }
 
-   
+
 }

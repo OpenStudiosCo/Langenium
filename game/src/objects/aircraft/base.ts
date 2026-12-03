@@ -125,6 +125,12 @@ export default class BaseAircraft {
             return [ 0, false ];
         }
 
+        // Let combat AI react to the shooter (e.g. pirate aggro) even on zero-damage rolls.
+        const actor = this.mesh && this.mesh.userData && this.mesh.userData.actor;
+        if ( actor && typeof actor.onDamaged === 'function' ) {
+            actor.onDamaged( originMesh );
+        }
+
         if ( this.hitPoints <= damage ) {
             targetDestroyed = true;
             this.hitPoints = 0;
@@ -224,6 +230,9 @@ export default class BaseAircraft {
      */
     respawnAtStart() {
         const actor = this.mesh.userData.actor;
+        if ( actor && typeof actor.clearAggro === 'function' ) {
+            actor.clearAggro();
+        }
         const entity = actor && actor.entity;
         if ( entity ) {
             entity.position.set( this.startPosition.x, this.startPosition.y, this.startPosition.z );

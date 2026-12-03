@@ -40,10 +40,17 @@ export default class Pirate extends BaseActor {
     /** World units to the side of the craft for an evade break. */
     evadeBreakDistance: number = 240;
 
+    /** Mesh that last damaged this pirate (typically the player). */
+    aggroTargetMesh = null;
+    /** Combat-time ms until aggro expires. */
+    aggroUntil: number = 0;
+    /** How long a hit keeps the pirate hunting the aggressor. */
+    aggroDurationMs: number = 10000;
+
     constructor( mesh, scene ) {
         super( mesh, scene );
 
-        this.marker = document.querySelector('#map .marker-bot svg path');
+        this.marker = null;
 
         if ( this.type == 'vehicle' ) {
             this.entity.maxSpeed = 400;
@@ -103,6 +110,10 @@ export default class Pirate extends BaseActor {
 
     ensurePursue( targetEntity ) {
         if ( this.pursue ) {
+            // Keep pursuit aimed at the live aggressor / player entity.
+            if ( targetEntity && this.pursue.evader !== targetEntity ) {
+                this.pursue.evader = targetEntity;
+            }
             return this.pursue;
         }
         this.pursue = new YUKA.PursuitBehavior( targetEntity, 1 );
@@ -111,12 +122,73 @@ export default class Pirate extends BaseActor {
         return this.pursue;
     }
 
+    /**
+     * Resolve this pirate's own minimap path stroke (not the first bot marker).
+     */
+    resolveMarker() {
+        if ( this.marker && this.marker.isConnected ) {
+            return this.marker;
+        }
+
+        const map = typeof l !== 'undefined'
+            && l.scenograph
+            && l.scenograph.overlays
+            && l.scenograph.overlays.map;
+        const entry = map && map.markers && this.mesh
+            ? map.markers[ this.mesh.uuid ]
+            : null;
+        const path = entry
+            && entry.domElement
+            && entry.domElement.querySelector( 'svg path' );
+
+        this.marker = path || null;
+        return this.marker;
+    }
+
+    setMarkerAlert( hostile ) {
+        const marker = this.resolveMarker();
+        if ( ! marker ) {
+            return;
+        }
+        marker.style.stroke = hostile
+            ? 'rgb( 255, 0, 0 )'
+            : 'rgb( 255, 255, 0 )';
+    }
+
+    /**
+     * Called from aircraft damage when this craft is hit. Forces pursuit of the shooter.
+     */
+    onDamaged( originMesh ) {
+        if ( ! originMesh ) {
+            return;
+        }
+        this.aggroTargetMesh = originMesh;
+        this.aggroUntil = this.getCombatNow() + this.aggroDurationMs;
+    }
+
+    clearAggro() {
+        this.aggroTargetMesh = null;
+        this.aggroUntil = 0;
+    }
+
+    isAggroActive( now ) {
+        if ( ! this.aggroTargetMesh || now >= this.aggroUntil ) {
+            if ( now >= this.aggroUntil ) {
+                this.clearAggro();
+            }
+            return false;
+        }
+        // Drop aggro if the aggressor craft is gone or respawning.
+        const object = this.aggroTargetMesh.userData && this.aggroTargetMesh.userData.object;
+        if ( ! object || object.respawning || this.aggroTargetMesh.visible === false ) {
+            this.clearAggro();
+            return false;
+        }
+        return true;
+    }
+
     animate( delta ) {
         super.animate( delta );
-
-        if ( ! this.marker ) {
-            this.marker = document.querySelector('#map .marker-bot svg path');
-        }
 
         this.updateDefence( delta );
         this.updateCombatSteering();
@@ -249,40 +321,44 @@ export default class Pirate extends BaseActor {
         }
 
         const player = l.scenograph.actors && l.scenograph.actors.player;
-        if ( ! player || ! player.vehicle || ! player.vehicle.mesh ) {
+        const playerMesh = player && player.vehicle && player.vehicle.mesh;
+        const aggroActive = this.isAggroActive( now );
+        const pursueMesh = aggroActive ? this.aggroTargetMesh : playerMesh;
+
+        if ( ! pursueMesh ) {
             if ( this.follow ) {
                 this.follow.active = true;
             }
             if ( this.pursue ) {
                 this.pursue.active = false;
             }
+            this.setMarkerAlert( false );
             return;
         }
 
-        const playerEntity = player.vehicle.mesh.userData.actor
-            && player.vehicle.mesh.userData.actor.entity;
-        if ( ! playerEntity ) {
+        const pursueEntity = pursueMesh.userData.actor
+            && pursueMesh.userData.actor.entity;
+        if ( ! pursueEntity ) {
             return;
         }
 
-        this.ensurePursue( playerEntity );
+        this.ensurePursue( pursueEntity );
+
+        const canSee = this.entity.vision
+            && this.entity.vision.visible( pursueMesh.position ) === true;
+        // Aggro bypasses the vision cone so a shot from behind still draws a fight.
+        const shouldPursue = aggroActive || canSee;
 
         // @todo: v7 Figure out a way to signal this to happen without l. global object access
-        if ( this.entity.vision && this.entity.vision.visible( player.vehicle.mesh.position ) === true ) {
+        if ( shouldPursue ) {
             this.pursue.active = true;
             this.follow.active = false;
-
-            if ( this.marker ) {
-                this.marker.style.stroke = 'rgb( 255, 0, 0 )';
-            }
+            this.setMarkerAlert( true );
         }
         else {
             this.pursue.active = false;
             this.follow.active = true;
-
-            if ( this.marker ) {
-                this.marker.style.stroke = 'rgb( 255, 255, 0 )';
-            }
+            this.setMarkerAlert( false );
         }
     }
 }

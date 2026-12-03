@@ -29,6 +29,9 @@ const COLOUR_PLAYER = 0xe8eeff;
 const COLOUR_GRID = 0x5b6fd6;
 const COLOUR_SELECTED = 0xb8c4ff;
 const COLOUR_STRUCTURE = 0xffffff;
+const COLOUR_VIEW = 0xa8b8ff;
+const VIEW_FRUSTUM_NEAR = 2.2;
+const VIEW_FRUSTUM_FAR = 28;
 const STRUCTURE_CLASSES = new Set( [
     'city',
     'extractors',
@@ -87,6 +90,7 @@ export default class Sensors {
         this.scene.add( this.blipRoot );
         this.scene.add( this.buildGrid() );
         this.scene.add( this.buildPlayerBlip() );
+        this.scene.add( this.buildViewFrustum() );
         this.scene.add( this.buildSelectionGuide() );
 
         this.canvas = document.createElement( 'canvas' );
@@ -439,6 +443,101 @@ export default class Sensors {
         this.playerBlip.userData.sensorsBlip = true;
         this.playerBlip.userData.isPlayer = true;
         return this.playerBlip;
+    }
+
+    /**
+     * Subtle wireframe view box matching the flight camera FOV / look direction.
+     */
+    buildViewFrustum() {
+        this.viewFrustum = new THREE.Group();
+
+        const positions = new Float32Array( 8 * 3 );
+        this.viewFrustumGeom = new THREE.BufferGeometry();
+        this.viewFrustumGeom.setAttribute(
+            'position',
+            new THREE.BufferAttribute( positions, 3 )
+        );
+        this.viewFrustumGeom.setIndex( [
+            0, 1, 1, 2, 2, 3, 3, 0,
+            4, 5, 5, 6, 6, 7, 7, 4,
+            0, 4, 1, 5, 2, 6, 3, 7,
+        ] );
+
+        this.viewFrustumLines = new THREE.LineSegments(
+            this.viewFrustumGeom,
+            new THREE.LineBasicMaterial( {
+                color: COLOUR_VIEW,
+                transparent: true,
+                opacity: 0.42,
+                depthWrite: false,
+            } )
+        );
+        this.viewFrustum.add( this.viewFrustumLines );
+
+        this.viewFrustumFarGeom = new THREE.BufferGeometry();
+        this.viewFrustumFarGeom.setAttribute(
+            'position',
+            new THREE.BufferAttribute( new Float32Array( 4 * 3 ), 3 )
+        );
+        this.viewFrustumFarGeom.setIndex( [ 0, 1, 2, 0, 2, 3 ] );
+        this.viewFrustumFarFill = new THREE.Mesh(
+            this.viewFrustumFarGeom,
+            new THREE.MeshBasicMaterial( {
+                color: COLOUR_VIEW,
+                transparent: true,
+                opacity: 0.07,
+                depthWrite: false,
+                side: THREE.DoubleSide,
+            } )
+        );
+        this.viewFrustum.add( this.viewFrustumFarFill );
+
+        return this.viewFrustum;
+    }
+
+    syncViewFrustum() {
+        const cam = l.scenograph.cameras && l.scenograph.cameras.player;
+        if ( ! cam || ! this.viewFrustum || ! this.viewFrustumGeom ) {
+            return;
+        }
+
+        const vFov = THREE.MathUtils.degToRad( cam.fov );
+        const aspect = Math.max(
+            0.5,
+            cam.aspect
+                || ( l.scenograph.width / Math.max( 1, l.scenograph.height ) )
+                || 1
+        );
+        const near = VIEW_FRUSTUM_NEAR;
+        const far = VIEW_FRUSTUM_FAR;
+        const nearH = Math.tan( vFov * 0.5 ) * near;
+        const nearW = nearH * aspect;
+        const farH = Math.tan( vFov * 0.5 ) * far;
+        const farW = farH * aspect;
+
+        // Camera-local space: look down -Z (Three.js convention).
+        const p = this.viewFrustumGeom.attributes.position;
+        p.setXYZ( 0, -nearW, nearH, -near );
+        p.setXYZ( 1, nearW, nearH, -near );
+        p.setXYZ( 2, nearW, -nearH, -near );
+        p.setXYZ( 3, -nearW, -nearH, -near );
+        p.setXYZ( 4, -farW, farH, -far );
+        p.setXYZ( 5, farW, farH, -far );
+        p.setXYZ( 6, farW, -farH, -far );
+        p.setXYZ( 7, -farW, -farH, -far );
+        p.needsUpdate = true;
+        this.viewFrustumGeom.computeBoundingSphere();
+
+        const fp = this.viewFrustumFarGeom.attributes.position;
+        fp.setXYZ( 0, -farW, farH, -far );
+        fp.setXYZ( 1, farW, farH, -far );
+        fp.setXYZ( 2, farW, -farH, -far );
+        fp.setXYZ( 3, -farW, -farH, -far );
+        fp.needsUpdate = true;
+        this.viewFrustumFarGeom.computeBoundingSphere();
+
+        this.viewFrustum.position.set( 0, 0, 0 );
+        this.viewFrustum.quaternion.copy( cam.quaternion );
     }
 
     bindEvents() {
@@ -1135,6 +1234,19 @@ export default class Sensors {
             this.playerBlip = null;
         }
 
+        if ( this.viewFrustumGeom ) {
+            this.viewFrustumGeom.dispose();
+        }
+        if ( this.viewFrustumFarGeom ) {
+            this.viewFrustumFarGeom.dispose();
+        }
+        if ( this.viewFrustumLines && this.viewFrustumLines.material ) {
+            this.viewFrustumLines.material.dispose();
+        }
+        if ( this.viewFrustumFarFill && this.viewFrustumFarFill.material ) {
+            this.viewFrustumFarFill.material.dispose();
+        }
+
         if ( this.selectionGroundGeom ) {
             this.selectionGroundGeom.dispose();
         }
@@ -1198,6 +1310,7 @@ export default class Sensors {
 
         sensors.syncSize();
         sensors.syncBlips();
+        sensors.syncViewFrustum();
         if ( sensors.controls ) {
             sensors.controls.update();
         }

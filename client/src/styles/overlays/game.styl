@@ -165,27 +165,41 @@
             }
         }
 
-        .distance {
-            position: absolute;
-            top: 22px;
-            left: 50%;
-            transform: translateX(-50%);
-            white-space: nowrap;
-            color: rgba(200, 0, 200, 0.95);
-            font-family: monospace;
-            font-size: 0.55rem;
-            letter-spacing: 0.04em;
-            line-height: 1;
-            text-shadow: 0 1px 2px rgba(0, 0, 0, 0.75);
-            pointer-events: none;
-
-            &[hidden] {
-                display: none !important;
-            }
-        }
-
     }
 
+    #missile_warnings {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        z-index: 2;
+    }
+
+    .missile-warning {
+        position: absolute;
+        width: 24px;
+        height: 24px;
+        pointer-events: none;
+
+        .box {
+            box-sizing: border-box;
+            width: 100%;
+            height: 100%;
+            border: 2px solid rgba(255, 48, 48, 0.95);
+            box-shadow: 0 0 6px rgba(255, 0, 0, 0.55);
+            animation: missile-warning-pulse 0.7s ease-in-out infinite;
+        }
+
+        &.near .box {
+            animation-duration: 0.45s;
+            border-color: rgba(255, 80, 40, 1);
+        }
+
+        &.close .box {
+            animation-duration: 0.28s;
+            border-color: rgba(255, 220, 60, 1);
+            box-shadow: 0 0 8px rgba(255, 180, 0, 0.7);
+        }
+    }
 
     #hud {
         &-lines {
@@ -1644,6 +1658,16 @@
     }
 }
 
+@keyframes missile-warning-pulse {
+    0%, 100% {
+        opacity: 0.55;
+        transform: scale(0.92);
+    }
+    50% {
+        opacity: 1;
+        transform: scale(1.08);
+    }
+}
 
 @keyframes rotate {
     0% {

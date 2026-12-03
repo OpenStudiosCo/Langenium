@@ -147,40 +147,6 @@ export default class Scanners {
      * @param {*} trackedObject 
      * @param {*} frustum 
      */
-    formatTargetDistance( meters ) {
-        if ( meters > 1000 ) {
-            return ( Math.round( meters / 10 ) / 100 ) + 'km';
-        }
-        return Math.round( meters ) + 'm';
-    }
-
-    syncLockDistance( domElement, target ) {
-        const distanceElement = domElement.querySelector( '.distance' );
-        if ( ! distanceElement ) {
-            return;
-        }
-
-        const locked = target.locked || target.scanTime >= 3;
-        if ( ! locked ) {
-            distanceElement.hidden = true;
-            distanceElement.textContent = '';
-            return;
-        }
-
-        const playerMesh = l.scenograph.actors
-            && l.scenograph.actors.player
-            && l.scenograph.actors.player.vehicle
-            && l.scenograph.actors.player.vehicle.mesh;
-        if ( ! playerMesh ) {
-            distanceElement.hidden = true;
-            return;
-        }
-
-        const meters = target.mesh.position.distanceTo( playerMesh.position );
-        distanceElement.textContent = this.formatTargetDistance( meters );
-        distanceElement.hidden = false;
-    }
-
     animateTarget( delta, target, frustum ) {
         let [ x, y ] = l.scenograph.overlays.scanners.getScreenCoordinates( target.mesh, frustum );
         let domElement = l.scenograph.overlays.scanners.getTargetDomElement( target );
@@ -208,8 +174,6 @@ export default class Scanners {
             domElement.classList.remove('locked');
             domElement.classList.remove('locking');
         }
-
-        l.scenograph.overlays.scanners.syncLockDistance( domElement, target );
 
         domElement.style.display = `block`;
         domElement.style.left = `${x-10}px`;

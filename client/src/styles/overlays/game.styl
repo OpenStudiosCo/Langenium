@@ -2,6 +2,11 @@
 #game_overlay {
     z-index: 4;
 
+    // Sensors is modal flight chrome — raise above #ui_overlay session Save/Exit.
+    &:has(#sensors:not([hidden])) {
+        z-index: 10;
+    }
+
     // Person-mode inventory control (HUD is inactive on foot indoors).
     // Bottom-centre keeps the right half free for touch camera look.
     > .person-inventory-button {
@@ -387,6 +392,23 @@
                 letter-spacing: 0.06em;
                 line-height: 1;
                 text-shadow: 0 0 4px rgba(0, 0, 0, 0.85);
+            }
+
+            .hud-visual-lock {
+                margin-top: 0.35rem;
+                pointer-events: auto;
+                padding: 0.1rem 0.2rem 0.05rem;
+                font-size: 0.55rem;
+                letter-spacing: 0.06em;
+                line-height: 1;
+                border-width: 10px;
+                border-image-width: 20px;
+                color: #8fa2ff;
+
+                &.is-active {
+                    color: #fff;
+                    border-image-source: url("/assets/borders/border-07.png");
+                }
             }
 
             .hull-meter {
@@ -1084,6 +1106,13 @@
                 font-size: 0.45rem;
             }
 
+            .hud-visual-lock {
+                margin-top: 0.22rem;
+                font-size: 0.45rem;
+                border-width: 8px;
+                border-image-width: 16px;
+            }
+
             .hull-meter {
                 column-gap: 0.22rem;
 
@@ -1489,12 +1518,29 @@
         top: @css{ min(2.5dvw, 2.5dvh) };
         left: @css{ min(2.5dvw, 2.5dvh) };
 
+        .map_sensors_open {
+            position: absolute;
+            top: 0;
+            left: 0;
+            z-index: 5;
+            pointer-events: auto;
+            padding: 0.1rem 0.2rem 0.05rem;
+            font-size: clamp(0.55rem, 0.85vw, 0.7rem);
+            letter-spacing: 0.05em;
+            line-height: 1;
+            border-width: 10px;
+            border-image-width: 20px;
+            color: #8fa2ff;
+            transform: translate(-15%, -15%);
+        }
+
         #map-fov {
             height: 15px;
             position: absolute;
             left: calc( 50% - 7.5px );
             top: calc( 50% - 7.5px );
             z-index: 2;
+            pointer-events: none;
         }
 
         #map-view {
@@ -1516,6 +1562,7 @@
             height: 10px;
             position: absolute;
             z-index: 3;
+            pointer-events: none;
 
             .altitude-chevron {
                 display: none;
@@ -1540,6 +1587,161 @@
                 display: block;
                 border-top: 4px solid rgba(255, 255, 255, 0.9);
             }
+        }
+    }
+
+    #sensors {
+        position: absolute;
+        inset: 0;
+        z-index: 20;
+        display: none;
+        pointer-events: auto;
+        background:
+            radial-gradient(ellipse at 50% 40%, rgba(28, 36, 78, 0.62) 0%, rgba(8, 10, 28, 0.94) 68%, rgba(2, 3, 12, 0.98) 100%);
+
+        &[hidden] {
+            display: none !important;
+        }
+
+        &:not([hidden]) {
+            display: block;
+        }
+
+        .sensors_canvas {
+            position: absolute;
+            inset: 0;
+
+            canvas {
+                display: block;
+                width: 100%;
+                height: 100%;
+            }
+        }
+
+        .sensors_chrome {
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            z-index: 2;
+        }
+
+        .sensors_header {
+            position: absolute;
+            top: @css{ min(2.5dvw, 2.5dvh) };
+            left: @css{ min(2.5dvw, 2.5dvh) };
+            right: @css{ min(2.5dvw, 2.5dvh) };
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 1rem;
+            pointer-events: none;
+        }
+
+        .sensors_title {
+            margin: 0;
+            font-family: "Liberation Sans Narrow", "Nimbus Sans Narrow", "Arial Narrow", "Helvetica Condensed", sans-serif;
+            font-style: italic;
+            font-weight: 700;
+            font-size: clamp(1.1rem, 2.4vw, 1.6rem);
+            letter-spacing: 0.18em;
+            line-height: 1;
+            text-transform: uppercase;
+            color: #8fa2ff;
+            text-shadow: 0 2px 14px rgba(0, 0, 0, 0.75);
+        }
+
+        .sensors_close {
+            pointer-events: auto;
+            color: #fff;
+        }
+
+        .sensors_panel {
+            position: absolute;
+            left: @css{ min(2.5dvw, 2.5dvh) };
+            bottom: @css{ min(2.5dvw, 2.5dvh) };
+            min-width: 14rem;
+            max-width: min(22rem, 42dvw);
+            padding: 0.85rem 1rem 0.75rem;
+            box-sizing: border-box;
+            pointer-events: auto;
+            background: rgba(10, 14, 36, 0.78);
+            border: 1px solid rgba(143, 162, 255, 0.35);
+            color: #c5ceff;
+            font-family: monospace;
+
+            &[hidden] {
+                display: none !important;
+            }
+        }
+
+        .sensors_panel_row {
+            display: grid;
+            grid-template-columns: 5.5rem minmax(0, 1fr);
+            gap: 0.45rem;
+            align-items: baseline;
+            margin-bottom: 0.35rem;
+        }
+
+        .sensors_label {
+            color: rgba(143, 162, 255, 0.72);
+            font-size: 0.62rem;
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+        }
+
+        .sensors_value {
+            min-width: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            font-size: 0.78rem;
+            letter-spacing: 0.04em;
+            color: #fff;
+        }
+
+        .sensors_lock {
+            margin-top: 0.55rem;
+            color: #8fa2ff;
+        }
+    }
+
+    #visual_lock_marker {
+        position: absolute;
+        z-index: 3;
+        width: 36px;
+        height: 36px;
+        margin-left: -18px;
+        margin-top: -18px;
+        pointer-events: none;
+        border: 1px solid rgba(143, 162, 255, 0.9);
+        box-shadow: 0 0 10px rgba(80, 100, 220, 0.4);
+        transform: rotate(45deg);
+
+        &[hidden] {
+            display: none !important;
+        }
+
+        &::before,
+        &::after {
+            content: '';
+            position: absolute;
+            background: rgba(184, 196, 255, 0.95);
+        }
+
+        &::before {
+            left: 50%;
+            top: 2px;
+            bottom: 2px;
+            width: 1px;
+            transform: translateX(-50%);
+        }
+
+        &::after {
+            top: 50%;
+            left: 2px;
+            right: 2px;
+            height: 1px;
+            transform: translateY(-50%);
         }
     }
 
@@ -1617,7 +1819,8 @@
             }
         }
 
-        .axis_orbit_reset {
+        .axis_orbit_reset,
+        .axis_orbit_release {
             pointer-events: auto;
             padding: 0.15rem 0.25rem 0.05rem;
             font-size: clamp(0.7rem, 1vw, 0.85rem);
@@ -1626,6 +1829,14 @@
             border-width: 12px;
             border-image-width: 24px;
             color: #fff;
+        }
+
+        .axis_orbit_release {
+            color: #8fa2ff;
+
+            &[hidden] {
+                display: none !important;
+            }
         }
     }
 

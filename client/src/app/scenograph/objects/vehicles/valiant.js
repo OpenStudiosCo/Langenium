@@ -554,7 +554,7 @@ export default class Valiant {
         return this._orbitPivotWorld;
     }
 
-    getChaseCameraPosition( yaw = this.mesh.rotation.y, pitch = 0, aroundCentre = false ) {
+    getChaseCameraPosition( yaw = this.mesh.rotation.y, pitch = 0, aroundCentre = false, distanceOverride = null ) {
         const ship = this.mesh;
         const maxPitch = 55 * Math.PI / 180;
         const clampedPitch = Math.max( -maxPitch, Math.min( maxPitch, pitch ) );
@@ -562,7 +562,9 @@ export default class Valiant {
         // Rare helper path: sphere around the visual hull centre (OrbitControls owns live user orbit).
         if ( aroundCentre ) {
             const pivot = this.getOrbitPivot();
-            const distance = -Math.abs( this.chaseCameraDistance() );
+            const distance = -Math.abs(
+                distanceOverride != null ? distanceOverride : this.chaseCameraDistance()
+            );
             const horizontal = distance * Math.cos( clampedPitch );
             return {
                 x: pivot.x + horizontal * Math.sin( yaw ),
@@ -571,7 +573,9 @@ export default class Valiant {
             };
         }
 
-        const distance = this.chaseCameraDistance();
+        const distance = distanceOverride != null
+            ? distanceOverride
+            : this.chaseCameraDistance();
         const horizontal = distance * Math.cos( clampedPitch );
         return {
             x: ship.position.x + horizontal * Math.sin( yaw ),
@@ -580,9 +584,18 @@ export default class Valiant {
         };
     }
 
-    aimChaseCamera( aroundCentre = false ) {
+    aimChaseCamera( aroundCentre = false, visualLockTarget = null ) {
         if ( aroundCentre ) {
             this._chaseLookAt.copy( this.getOrbitPivot() );
+        }
+        else if ( visualLockTarget && visualLockTarget.position ) {
+            // Z-lock: put the contact in screen centre; lateral camera offset
+            // keeps the player a consistent off-centre size in the foreground.
+            this._chaseLookAt.set(
+                visualLockTarget.position.x,
+                visualLockTarget.position.y + 1.2,
+                visualLockTarget.position.z
+            );
         }
         else {
             const ship = this.mesh;
@@ -599,7 +612,11 @@ export default class Valiant {
     applyChaseCamera( yaw = this.mesh.rotation.y, pitch = 0, aroundCentre = false ) {
         const pos = this.getChaseCameraPosition( yaw, pitch, aroundCentre );
         l.scenograph.cameras.player.position.set( pos.x, pos.y, pos.z );
-        this.aimChaseCamera( aroundCentre );
+        const player = l.scenograph.actors && l.scenograph.actors.player;
+        const visualLock = ( ! aroundCentre && player && player.visualLockTarget )
+            ? player.visualLockTarget
+            : null;
+        this.aimChaseCamera( aroundCentre, visualLock );
         l.scenograph.cameras.player.updateProjectionMatrix();
     }
 

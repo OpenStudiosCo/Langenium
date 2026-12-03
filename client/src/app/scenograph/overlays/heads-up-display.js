@@ -63,6 +63,12 @@ export default class HeadsUpDisplay {
             ? lockedTargetTemplate.content.firstElementChild
             : null;
 
+        if ( this.lockedTargetsElement ) {
+            this.lockedTargetsElement.addEventListener( 'click', ( event ) => {
+                this.onLockedTargetClick( event );
+            } );
+        }
+
         this.missileWarningElement = this.container.querySelector( '#hud-missile-warning' );
         this.combatFeedbackElement = this.container.querySelector( '#hud-combat-feedback' );
         this.combatFeedbackUntil = 0;
@@ -426,6 +432,47 @@ export default class HeadsUpDisplay {
     }
 
     /**
+     * Combat-strip Lock on → client camera Z-lock (not weapon lock).
+     */
+    onLockedTargetClick( event ) {
+        const button = event.target.closest( '[data-action="visual-lock"]' );
+        if ( ! button ) {
+            return;
+        }
+
+        event.preventDefault();
+        event.stopPropagation();
+
+        const card = button.closest( '.hud-locked-target' );
+        const uuid = card && card.dataset.uuid;
+        if ( ! uuid ) {
+            return;
+        }
+
+        const player = l.scenograph.actors && l.scenograph.actors.player;
+        if ( ! player || typeof player.setVisualLock !== 'function' ) {
+            return;
+        }
+
+        // Toggle off if this card is already the visual lock.
+        if (
+            player.visualLockTarget
+            && player.visualLockTarget.uuid === uuid
+        ) {
+            player.clearVisualLock();
+            return;
+        }
+
+        const locked = this.getLockedHostileTargets();
+        for ( let i = 0; i < locked.length; i++ ) {
+            if ( locked[ i ].mesh && locked[ i ].mesh.uuid === uuid ) {
+                player.setVisualLock( locked[ i ].mesh );
+                return;
+            }
+        }
+    }
+
+    /**
      * Reconcile the locked-target strip with live scanner locks.
      */
     syncLockedTargets() {
@@ -445,9 +492,14 @@ export default class HeadsUpDisplay {
         let distance = 0;
         let nameElement = null;
         let distanceElement = null;
+        let lockButton = null;
         let meter = null;
         let previous = null;
         let stale = null;
+        let player = l.scenograph.actors && l.scenograph.actors.player;
+        let visualLockUuid = player && player.visualLockTarget
+            ? player.visualLockTarget.uuid
+            : null;
 
         for ( i = 0; i < locked.length; i++ ) {
             target = locked[ i ];
@@ -461,6 +513,7 @@ export default class HeadsUpDisplay {
             object = target.mesh.userData.object;
             nameElement = card.querySelector( '.name' );
             distanceElement = card.querySelector( '.distance' );
+            lockButton = card.querySelector( '[data-action="visual-lock"]' );
             meter = card.querySelector( '.hull-meter' );
 
             if ( nameElement ) {
@@ -470,6 +523,13 @@ export default class HeadsUpDisplay {
             if ( distanceElement && playerMesh ) {
                 distance = target.mesh.position.distanceTo( playerMesh.position );
                 distanceElement.textContent = hud.formatTargetDistance( distance );
+            }
+
+            if ( lockButton ) {
+                const isActive = visualLockUuid === uuid;
+                lockButton.classList.toggle( 'is-active', isActive );
+                lockButton.setAttribute( 'aria-pressed', isActive ? 'true' : 'false' );
+                lockButton.textContent = isActive ? 'Tracking' : 'Lock on';
             }
 
             previous = hud.lockedTargetHitPoints[ uuid ];

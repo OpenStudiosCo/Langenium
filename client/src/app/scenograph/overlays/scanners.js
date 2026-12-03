@@ -62,9 +62,43 @@ export default class Scanners {
      * @global
      * @note All references within this method should be globally accessible.
      */
+    getWaterSurfaceY() {
+        const water = l.current_scene
+            && l.current_scene.objects
+            && l.current_scene.objects.ocean
+            && l.current_scene.objects.ocean.water;
+        if ( water && typeof water.position.y === 'number' ) {
+            return water.position.y;
+        }
+        return 1;
+    }
+
+    /**
+     * World point used for HUD projection. Ocean wells are marked at the
+     * water surface rather than their submerged shaft origin.
+     */
+    getOverlayWorldPoint( object, out ) {
+        if (
+            object
+            && object.userData
+            && object.userData.objectClass === 'extractors'
+        ) {
+            out.set(
+                object.position.x,
+                this.getWaterSurfaceY(),
+                object.position.z
+            );
+            return out;
+        }
+
+        object.getWorldPosition( out );
+        return out;
+    }
+
     getScreenCoordinates ( object, frustum ) {
         const vector = new THREE.Vector3();
-        object.getWorldPosition(vector);
+        l.scenograph.overlays.scanners.getOverlayWorldPoint( object, vector );
+        const inView = frustum.containsPoint( vector );
         vector.project(l.scenograph.cameras.active);
 
         let x = (vector.x * 0.5 + 0.5) * l.scenograph.width;
@@ -86,7 +120,7 @@ export default class Scanners {
             y = l.scenograph.height - l.scenograph.overlays.scanners.offset;
         }
 
-        if (!frustum.containsPoint(object.position)) {
+        if ( ! inView ) {
 
             let diffX = (l.scenograph.width / 2) - x ;
             let diffZ = (l.scenograph.height / 2) - y ;
@@ -138,6 +172,34 @@ export default class Scanners {
 
         l.scenograph.overlays.scanners.toggleRespawningTargets();
 
+        l.scenograph.overlays.scanners.syncVisualLockMarker( frustum );
+
+    }
+
+    /**
+     * Screen-space reticle for client camera Z-lock (distinct from weapon lock brackets).
+     */
+    syncVisualLockMarker( frustum ) {
+        const marker = document.querySelector( '#game_overlay #visual_lock_marker' );
+        if ( ! marker ) {
+            return;
+        }
+
+        const player = l.scenograph.actors && l.scenograph.actors.player;
+        const mesh = player && player.visualLockTarget;
+        const sensorsOpen = l.scenograph.overlays
+            && l.scenograph.overlays.sensors
+            && l.scenograph.overlays.sensors.open;
+
+        if ( ! mesh || sensorsOpen ) {
+            marker.hidden = true;
+            return;
+        }
+
+        const [ x, y ] = l.scenograph.overlays.scanners.getScreenCoordinates( mesh, frustum );
+        marker.hidden = false;
+        marker.style.left = `${x}px`;
+        marker.style.top = `${y}px`;
     }
 
     /**

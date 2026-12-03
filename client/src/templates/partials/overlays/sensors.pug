@@ -1,0 +1,18 @@
+//- Modal 3D sensors overlay.
+#sensors(hidden)
+    .sensors_canvas(data-sensors-canvas)
+    .sensors_chrome
+        header.sensors_header
+            h2.sensors_title Sensors
+            button.sensors_close.window_action(type='button' data-action='close-sensors' aria-label='Close sensors') Close
+        aside.sensors_panel(data-sensors-panel hidden)
+            .sensors_panel_row
+                span.sensors_label Name
+                span.sensors_value(data-sensors-name) —
+            .sensors_panel_row
+                span.sensors_label Faction
+                span.sensors_value(data-sensors-faction) —
+            .sensors_panel_row
+                span.sensors_label Distance
+                span.sensors_value(data-sensors-distance) —
+            button.sensors_lock.window_action(type='button' data-action='lock-sensors-target' disabled) Lock

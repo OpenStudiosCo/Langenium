@@ -46,6 +46,23 @@ export default class Map {
         this.view.innerHTML = this.icons.view_angle;
         this.container.appendChild(this.view);
 
+        // Open the modal 3D sensors overlay.
+        this.sensorsButton = document.createElement( 'button' );
+        this.sensorsButton.type = 'button';
+        this.sensorsButton.className = 'map_sensors_open window_action';
+        this.sensorsButton.dataset.action = 'open-sensors';
+        this.sensorsButton.setAttribute( 'aria-label', 'Open sensors' );
+        this.sensorsButton.textContent = 'Sensors';
+        this.sensorsButton.addEventListener( 'click', ( event ) => {
+            event.preventDefault();
+            event.stopPropagation();
+            const sensors = l.scenograph.overlays && l.scenograph.overlays.sensors;
+            if ( sensors && typeof sensors.openOverlay === 'function' ) {
+                sensors.openOverlay();
+            }
+        } );
+        this.container.appendChild( this.sensorsButton );
+
     }
 
     getIconSVGs() {

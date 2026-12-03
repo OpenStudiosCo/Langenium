@@ -45,9 +45,71 @@ export default class Player {
         // True after the player engages OrbitControls until Recentre.
         this.userOrbitActive = false;
 
+        // Client-only camera Z-lock (not scanner / weapon lock).
+        this.visualLockTarget = null;
+
         this.countermeasureKeyHeld = false;
 
         this.setMode();
+    }
+
+    /**
+     * Flight input is frozen while inventory or the sensors modal is open.
+     */
+    flightInputBlocked() {
+        if ( l.ui && l.ui.inventory && l.ui.inventory.blocksInput() ) {
+            return true;
+        }
+        if (
+            l.scenograph
+            && l.scenograph.overlays
+            && l.scenograph.overlays.sensors
+            && l.scenograph.overlays.sensors.blocksInput()
+        ) {
+            return true;
+        }
+        return false;
+    }
+
+    hasVisualLock() {
+        return !! this.visualLockTarget;
+    }
+
+    setVisualLock( mesh ) {
+        if ( ! mesh || ! mesh.parent ) {
+            this.clearVisualLock();
+            return;
+        }
+        this.visualLockTarget = mesh;
+        if ( l.scenograph.overlays && l.scenograph.overlays.axis_orbit ) {
+            l.scenograph.overlays.axis_orbit.syncReleaseButton();
+        }
+    }
+
+    clearVisualLock() {
+        this.visualLockTarget = null;
+        if ( l.scenograph.overlays && l.scenograph.overlays.axis_orbit ) {
+            l.scenograph.overlays.axis_orbit.syncReleaseButton();
+        }
+        const marker = document.querySelector( '#game_overlay #visual_lock_marker' );
+        if ( marker ) {
+            marker.hidden = true;
+        }
+    }
+
+    /**
+     * Drop Z-lock only when the mesh leaves the world — keep tracking through
+     * scanner FOV loss so the camera can keep framing a manoeuvring target.
+     */
+    validateVisualLock() {
+        const mesh = this.visualLockTarget;
+        if ( ! mesh ) {
+            return;
+        }
+
+        if ( ! mesh.parent || ( mesh.userData && mesh.userData.object && mesh.userData.object.respawning ) ) {
+            this.clearVisualLock();
+        }
     }
 
     setMode( mode = 'vehicle' ) {
@@ -96,6 +158,7 @@ export default class Player {
 
         this.chaseYaw = this.vehicle?.mesh?.rotation.y ?? 0;
         this.userOrbitActive = false;
+        this.clearVisualLock();
         if ( l.scenograph.overlays && l.scenograph.overlays.axis_orbit ) {
             l.scenograph.overlays.axis_orbit.dragging = false;
             if ( l.scenograph.overlays.axis_orbit.controls ) {
@@ -157,7 +220,7 @@ export default class Player {
 
     // Internal helper to manage state changes of aircraft controls.
     updateControls() {
-        if ( l.ui && l.ui.inventory && l.ui.inventory.blocksInput() ) {
+        if ( this.flightInputBlocked() ) {
             const object = this.vehicle.mesh.userData.object;
             object.controls.changing = false;
             object.controls.throttleUp = false;
@@ -255,11 +318,16 @@ export default class Player {
         const heading = ship.rotation.y;
         const axisOrbit = l.scenograph.overlays && l.scenograph.overlays.axis_orbit;
 
+        this.validateVisualLock();
         this.vehicle.camera_distance = this.vehicle.chaseCameraDistance();
 
         if ( this.hasUserOrbitFraming() && axisOrbit ) {
             // OrbitControls owns camera position around the hull pivot.
+            // Z-lock does not fight user orbit until Recentre restores chase framing.
             axisOrbit.updatePlayerOrbit();
+        }
+        else if ( this.visualLockTarget ) {
+            this.updateZLockCamera( cam, ship );
         }
         else {
             // Lag placement yaw behind the ship so the camera sits outside the turn.
@@ -274,10 +342,48 @@ export default class Player {
 
             const pos = this.vehicle.getChaseCameraPosition( this.chaseYaw, 0, false );
             cam.position.set( pos.x, pos.y, pos.z );
-            this.vehicle.aimChaseCamera();
+            this.vehicle.aimChaseCamera( false, null );
         }
 
         cam.updateProjectionMatrix();
+    }
+
+    /**
+     * Zelda-style Z-lock: sit opposite the target so the ship stays between
+     * camera and contact, dolly back to keep both in frame, look at a blend point.
+     */
+    updateZLockCamera( cam, ship ) {
+        const target = this.visualLockTarget;
+        const dx = target.position.x - ship.position.x;
+        const dz = target.position.z - ship.position.z;
+        const separation = Math.sqrt( dx * dx + dz * dz );
+
+        // Camera yaw faces the target so the chase rig sits behind the ship on that axis.
+        const desiredYaw = Math.atan2( dx, dz );
+        let yawError = Math.atan2(
+            Math.sin( desiredYaw - this.chaseYaw ),
+            Math.cos( desiredYaw - this.chaseYaw )
+        );
+        this.chaseYaw += yawError * 0.18;
+
+        // Keep a near-normal chase distance so the player stays a consistent size.
+        // Only ease back slightly when the contact is very close.
+        const baseDistance = Math.abs( this.vehicle.chaseCameraDistance() );
+        let dolly = baseDistance;
+        if ( separation < baseDistance * 1.25 ) {
+            dolly = Math.min( baseDistance * 1.25, Math.max( baseDistance, separation * 0.55 + 12 ) );
+        }
+        const distance = -dolly;
+
+        const pos = this.vehicle.getChaseCameraPosition( this.chaseYaw, 0, false, distance );
+        // Nudge sideways so the player sits off-centre while lookAt keeps the target centred.
+        const sideOffset = 7;
+        cam.position.set(
+            pos.x + Math.cos( this.chaseYaw ) * sideOffset,
+            pos.y,
+            pos.z - Math.sin( this.chaseYaw ) * sideOffset
+        );
+        this.vehicle.aimChaseCamera( false, target );
     }
 
     /**
@@ -305,6 +411,9 @@ export default class Player {
         }
 
         if ( l.scenograph.actors.player !== this || this.mode != 'vehicle' ) {
+            if ( this.visualLockTarget ) {
+                this.clearVisualLock();
+            }
             return;
         }
 

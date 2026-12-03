@@ -41,6 +41,7 @@ html(lang='en')
             #axis_orbit(hidden)
                 .axis_orbit_canvas(data-axis-orbit-canvas)
                 button.axis_orbit_reset.window_action(type='button' data-action='reset-orbit' aria-label='Recentre camera') Recentre
+                button.axis_orbit_release.window_action(type='button' data-action='release-visual-lock' aria-label='Release visual lock' hidden) Release target
             button#fullscreen_toggle.window_action(type='button' aria-label='Enter full screen' hidden)
                 span.fullscreen_icon.enter(aria-hidden='true')
                     include ../assets/ui/fullscreen-enter.svg
@@ -48,6 +49,8 @@ html(lang='en')
                     include ../assets/ui/fullscreen-exit.svg
             #scanner_targets
             #missile_warnings
+            #visual_lock_marker(hidden aria-hidden='true')
+            include ./partials/overlays/sensors.pug
         #templates
             script#scene_overview_table(type='html_template_in_a_script_tag')
                 include ./partials/ui/menus/scene_overview-table.pug

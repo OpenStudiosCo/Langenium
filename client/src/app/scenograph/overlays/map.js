@@ -75,6 +75,76 @@ export default class Map {
     }
 
     /**
+     * Vertical hint threshold: 2× player YUKA bounding radius (fallback 40).
+     */
+    altitudeHintThreshold() {
+        const player = l.scenograph.actors
+            && l.scenograph.actors.player
+            && l.scenograph.actors.player.vehicle
+            && l.scenograph.actors.player.vehicle.mesh;
+        const radius = player
+            && player.userData
+            && player.userData.actor
+            && player.userData.actor.entity
+            && player.userData.actor.entity.boundingRadius;
+        if ( typeof radius === 'number' && radius > 0 ) {
+            return radius * 2;
+        }
+        return 40;
+    }
+
+    /**
+     * Altitude hints are only for hostile craft the player can lock (not structures).
+     */
+    isHostileLockable( targetMesh ) {
+        const object = targetMesh
+            && targetMesh.userData
+            && targetMesh.userData.object;
+        if ( ! object || typeof object.hitPoints !== 'number' ) {
+            return false;
+        }
+
+        const playerMesh = l.scenograph.actors
+            && l.scenograph.actors.player
+            && l.scenograph.actors.player.vehicle
+            && l.scenograph.actors.player.vehicle.mesh;
+        const playerObject = playerMesh
+            && playerMesh.userData
+            && playerMesh.userData.object;
+        if (
+            playerObject
+            && object.hasOwnProperty( 'standing' )
+            && object.standing === playerObject.standing
+        ) {
+            return false;
+        }
+
+        return true;
+    }
+
+    /**
+     * Toggle a tiny right-side above/below chevron when the enemy is clearly higher or lower.
+     */
+    syncAltitudeHint( markerElement, targetMesh, playerPosition ) {
+        if ( ! markerElement || ! targetMesh || ! playerPosition ) {
+            return;
+        }
+
+        if ( ! this.isHostileLockable( targetMesh ) ) {
+            markerElement.classList.remove( 'above', 'below' );
+            return;
+        }
+
+        const deltaY = targetMesh.position.y - playerPosition.y;
+        const threshold = this.altitudeHintThreshold();
+        const above = deltaY > threshold;
+        const below = deltaY < -threshold;
+
+        markerElement.classList.toggle( 'above', above );
+        markerElement.classList.toggle( 'below', below );
+    }
+
+    /**
      * Adds marker to the map.
      */
     addMarker( trackedObject ) {
@@ -100,8 +170,9 @@ export default class Map {
         marker.domElement.classList.add('marker');
         marker.domElement.classList.add('marker-' + trackedObject.mesh.userData.objectClass);
 
-
-        marker.domElement.innerHTML = l.scenograph.overlays.map.icons[ iconName];
+        marker.domElement.innerHTML =
+            '<span class="altitude-chevron" aria-hidden="true"></span>'
+            + l.scenograph.overlays.map.icons[ iconName ];
 
         l.scenograph.overlays.map.container.appendChild( marker.domElement );
 
@@ -126,18 +197,19 @@ export default class Map {
         let offset = mapSize / l.scenograph.overlays.map.distance;  // Pixels per world unit
         let halfMapSize = (mapSize / 2) - 2.5;  // Half the map size to center objects
 
-        let leftEdge = l.scenograph.actors.player.vehicle.mesh.position.x - l.scenograph.overlays.map.distance / 2;
-        let topEdge = l.scenograph.actors.player.vehicle.mesh.position.z - l.scenograph.overlays.map.distance / 2;
-
+        let playerPosition = l.scenograph.actors.player.vehicle.mesh.position;
+        let leftEdge = playerPosition.x - l.scenograph.overlays.map.distance / 2;
+        let topEdge = playerPosition.z - l.scenograph.overlays.map.distance / 2;
+        let map = l.scenograph.overlays.map;
 
         l.scenograph.actors.player.vehicle.mesh.userData.actor.scanners.targets.forEach( target => {
-            let distance = target.mesh.position.distanceTo( l.scenograph.actors.player.vehicle.mesh.position );
+            let distance = target.mesh.position.distanceTo( playerPosition );
 
             // Check if the object is within the mapping distance.
-            if ( distance <= l.scenograph.overlays.map.distance * 100 ) {
+            if ( distance <= map.distance * 100 ) {
 
                 // Check if the object is already present on the map, move it if so
-                if ( target.mesh.uuid in l.scenograph.overlays.map.markers ) {
+                if ( target.mesh.uuid in map.markers ) {
 
                     let diffX = ( target.mesh.position.x - leftEdge ) * offset;
                     let diffZ = ( target.mesh.position.z - topEdge ) * offset;
@@ -158,20 +230,27 @@ export default class Map {
                     }
 
                     // Update position.
-                    l.scenograph.overlays.map.markers[ target.mesh.uuid ].domElement.style.left = `${diffX-5}px`;
-                    l.scenograph.overlays.map.markers[ target.mesh.uuid ].domElement.style.top = `${diffZ-5}px`;
+                    let markerElement = map.markers[ target.mesh.uuid ].domElement;
+                    markerElement.style.left = `${diffX-5}px`;
+                    markerElement.style.top = `${diffZ-5}px`;
+                    map.syncAltitudeHint( markerElement, target.mesh, playerPosition );
 
                 }
                 else {
                     // Add the object to the map
-                    l.scenograph.overlays.map.markers[ target.mesh.uuid ] = l.scenograph.overlays.map.addMarker( target );
+                    map.markers[ target.mesh.uuid ] = map.addMarker( target );
+                    map.syncAltitudeHint(
+                        map.markers[ target.mesh.uuid ].domElement,
+                        target.mesh,
+                        playerPosition
+                    );
                 }
 
             }
             else {
                 // Check if the object is already present on the map, remove it if so
-                if ( target.mesh.uuid in l.scenograph.overlays.map.markers ) {
-                    l.scenograph.overlays.map.removeMarker( target.mesh.uuid, l.scenograph.overlays.map.markers[ target.mesh.uuid ] );
+                if ( target.mesh.uuid in map.markers ) {
+                    map.removeMarker( target.mesh.uuid, map.markers[ target.mesh.uuid ] );
                 }
             }
         } );

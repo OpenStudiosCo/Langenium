@@ -21,7 +21,8 @@ export default class Pirate extends BaseActor {
      */
     evadeBreak;
 
-    marker;
+    /** Client map overlay paints red while this is true. */
+    minimapAlert: boolean = false;
 
     path;
 
@@ -47,8 +48,6 @@ export default class Pirate extends BaseActor {
 
     constructor( mesh, scene ) {
         super( mesh, scene );
-
-        this.marker = null;
 
         if ( this.type == 'vehicle' ) {
             this.entity.maxSpeed = 400;
@@ -120,36 +119,10 @@ export default class Pirate extends BaseActor {
     }
 
     /**
-     * Resolve this pirate's own minimap path stroke (not the first bot marker).
+     * Client map overlay reads this for marker stroke (presentation only).
      */
-    resolveMarker() {
-        if ( this.marker && this.marker.isConnected ) {
-            return this.marker;
-        }
-
-        const map = typeof l !== 'undefined'
-            && l.scenograph
-            && l.scenograph.overlays
-            && l.scenograph.overlays.map;
-        const entry = map && map.markers && this.mesh
-            ? map.markers[ this.mesh.uuid ]
-            : null;
-        const path = entry
-            && entry.domElement
-            && entry.domElement.querySelector( 'svg path' );
-
-        this.marker = path || null;
-        return this.marker;
-    }
-
-    setMarkerAlert( hostile ) {
-        const marker = this.resolveMarker();
-        if ( ! marker ) {
-            return;
-        }
-        marker.style.stroke = hostile
-            ? 'rgb( 255, 0, 0 )'
-            : 'rgb( 255, 255, 0 )';
+    setMinimapAlert( hostile ) {
+        this.minimapAlert = !! hostile;
     }
 
     /**
@@ -236,11 +209,10 @@ export default class Pirate extends BaseActor {
         }
 
         // Decoy: same deploy path as the player; chance avoids perfect defence.
-        // Dev override: l.config.settings.forceAiCountermeasures = true
-        const forceDeploy = typeof l !== 'undefined'
-            && l.config
-            && l.config.settings
-            && l.config.settings.forceAiCountermeasures;
+        // Dev override via combatPorts.forceAiCountermeasures.
+        const forceDeploy = this.combatPorts
+            && typeof this.combatPorts.forceAiCountermeasures === 'function'
+            && this.combatPorts.forceAiCountermeasures();
         if ( forceDeploy || Math.random() <= this.decoyDeployChance ) {
             this.deployCountermeasure();
         }
@@ -329,7 +301,7 @@ export default class Pirate extends BaseActor {
             if ( this.pursue ) {
                 this.pursue.active = false;
             }
-            this.setMarkerAlert( false );
+            this.setMinimapAlert( false );
             return;
         }
 
@@ -350,12 +322,12 @@ export default class Pirate extends BaseActor {
         if ( shouldPursue ) {
             this.pursue.active = true;
             this.follow.active = false;
-            this.setMarkerAlert( true );
+            this.setMinimapAlert( true );
         }
         else {
             this.pursue.active = false;
             this.follow.active = true;
-            this.setMarkerAlert( false );
+            this.setMinimapAlert( false );
         }
     }
 }

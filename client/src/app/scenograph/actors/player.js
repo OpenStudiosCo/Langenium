@@ -15,6 +15,7 @@ import * as THREE from "three";
  */
 import l from '@/helpers/l.js';
 import ActorPlayer from '#/game/src/actors/player';
+import { wireActorCombatPorts } from '@/scenograph/combat_ports.js';
 
 export default class Player {
 
@@ -177,6 +178,7 @@ export default class Player {
         this.vehicle.mesh.userData.objectClass = 'player';
         this.vehicle.mesh.userData.targetable = false;
         this.vehicle.mesh.userData.actor = new ActorPlayer( this.vehicle.mesh, l.current_scene.scene );
+        wireActorCombatPorts( this.vehicle.mesh.userData.actor );
         l.scenograph.entityManager.add( this.vehicle.mesh.userData.actor.entity );
         l.current_scene.scene.add(
           this.vehicle.mesh
@@ -205,6 +207,31 @@ export default class Player {
             rotation: { x: object.rotation.x, y: object.rotation.y, z: object.rotation.z },
         };
 
+        this.registerFlightWithWorld();
+
+    }
+
+    /**
+     * World owns move + structure resolve; client only writes controls and presents.
+     */
+    registerFlightWithWorld() {
+        const world = l.current_scene && l.current_scene.world;
+        const craft = this.vehicle && this.vehicle.mesh && this.vehicle.mesh.userData.object;
+        const actor = this.vehicle && this.vehicle.mesh && this.vehicle.mesh.userData.actor;
+        if ( ! world || ! craft || typeof world.registerFlightCraft !== 'function' ) {
+            return;
+        }
+        craft.worldFlightActive = false;
+        world.registerFlightCraft( craft, { mode: 'control', actor } );
+    }
+
+    unregisterFlightWithWorld() {
+        const world = l.current_scene && l.current_scene.world;
+        const craft = this.vehicle && this.vehicle.mesh && this.vehicle.mesh.userData.object;
+        if ( ! world || ! craft || typeof world.unregisterFlightCraft !== 'function' ) {
+            return;
+        }
+        world.unregisterFlightCraft( craft );
     }
 
     setVehicleVisible( visible, targetable = visible ) {
@@ -402,22 +429,22 @@ export default class Player {
             return;
         }
 
-        if ( ! l.current_scene.objects.demoTour || ! l.current_scene.objects.demoTour.ready ) {
-            return;
-        }
+        const ship = this.vehicle.mesh.userData.object;
+        const flightReady = l.current_scene.objects.demoTour
+            && l.current_scene.objects.demoTour.ready
+            && ( l.mode === 'single_player' || l.mode === 'multi_player' )
+            && l.scenograph.actors.player === this
+            && this.mode === 'vehicle'
+            && ! ship.respawning;
 
-        if ( l.mode !== 'single_player' && l.mode !== 'multi_player' ) {
-            return;
-        }
+        // World skips move/systems while the player is not piloting or controls are off.
+        ship.worldFlightActive = !! flightReady
+            && !!( l.current_scene.settings && l.current_scene.settings.game_controls );
 
-        if ( l.scenograph.actors.player !== this || this.mode != 'vehicle' ) {
+        if ( ! flightReady ) {
             if ( this.visualLockTarget ) {
                 this.clearVisualLock();
             }
-            return;
-        }
-
-        if ( this.vehicle.mesh.userData.object.respawning ) {
             return;
         }
 
@@ -426,28 +453,37 @@ export default class Player {
             this.updateControls();
 
             if ( l.scenograph.modes.multiplayer.connected ) {
-                l.scenograph.modes.multiplayer.socket.emit( 'input', this.vehicle.mesh.userData.object.controls );
+                l.scenograph.modes.multiplayer.socket.emit( 'input', ship.controls );
             }
 
-            this.vehicle.mesh.userData.actor.animate( delta );
-
+            // Scanners / weapons / CM advance in World.stepFlightCraft (after controls).
         }
 
-        let [ rY, tY, tZ ] = this.vehicle.mesh.userData.object.move( delta );
+        // Mesh/camera present after World.stepFlightCraft — see presentFlight().
+    }
 
-        // World owns structure solids; commit the proposed pose when clear.
-        const world = l.current_scene && l.current_scene.world;
+    /**
+     * Copy committed World pose to the mesh and chase camera.
+     * Called from scenograph.animate after stepFlightCraft.
+     */
+    presentFlight( delta ) {
+        if ( ! this.vehicle || ! this.vehicle.mesh.userData.object ) {
+            return;
+        }
         const ship = this.vehicle.mesh.userData.object;
-        if ( world && typeof world.checkStructureCollisions === 'function' ) {
-            world.checkStructureCollisions( ship );
-        }
-        else if ( typeof ship.commitNextPosition === 'function' ) {
-            ship.commitNextPosition();
+        if ( ! ship.worldFlightActive ) {
+            return;
         }
 
         this.vehicle.updateMesh( delta );
 
-        this.updateCamera( rY, tY, tZ );
+        // Trail samples mesh world matrix — must run after presentation sync.
+        if ( typeof this.vehicle.animateTrail === 'function' ) {
+            this.vehicle.animateTrail();
+        }
+
+        const turning = ship.controls && ( ship.controls.moveLeft || ship.controls.moveRight );
+        this.updateCamera( turning ? 1 : 0, 0, 0 );
     }
 
 }

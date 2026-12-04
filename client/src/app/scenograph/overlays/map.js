@@ -162,6 +162,29 @@ export default class Map {
     }
 
     /**
+     * Pirate aggro / pursuit alert stroke — reads game actor state, paints DOM here.
+     */
+    syncAlertStroke( markerElement, targetMesh ) {
+        if ( ! markerElement || ! targetMesh ) {
+            return;
+        }
+        const actor = targetMesh.userData && targetMesh.userData.actor;
+        if ( ! actor || typeof actor.minimapAlert !== 'boolean' ) {
+            return;
+        }
+        const path = markerElement.querySelector( 'svg path' );
+        if ( ! path ) {
+            return;
+        }
+        const stroke = actor.minimapAlert
+            ? 'rgb( 255, 0, 0 )'
+            : 'rgb( 255, 255, 0 )';
+        if ( path.style.stroke !== stroke ) {
+            path.style.stroke = stroke;
+        }
+    }
+
+    /**
      * Adds marker to the map.
      */
     addMarker( trackedObject ) {
@@ -251,6 +274,7 @@ export default class Map {
                     markerElement.style.left = `${diffX-5}px`;
                     markerElement.style.top = `${diffZ-5}px`;
                     map.syncAltitudeHint( markerElement, target.mesh, playerPosition );
+                    map.syncAlertStroke( markerElement, target.mesh );
 
                 }
                 else {
@@ -260,6 +284,10 @@ export default class Map {
                         map.markers[ target.mesh.uuid ].domElement,
                         target.mesh,
                         playerPosition
+                    );
+                    map.syncAlertStroke(
+                        map.markers[ target.mesh.uuid ].domElement,
+                        target.mesh
                     );
                 }
 

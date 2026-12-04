@@ -58,6 +58,35 @@ export function missilesTargeting( targetMesh, activeMissiles: any[] = [] ): any
     return inbound;
 }
 
+/** Per-frame cache so HUD and missile warnings share one inbound scan. */
+let _inboundCacheMesh: any = null;
+let _inboundCacheActive: any = null;
+let _inboundCacheAt: number = -1;
+let _inboundCacheResult: any[] = [];
+
+/**
+ * Same as missilesTargeting, memoised for one clock sample + registry reference.
+ */
+export function missilesTargetingCached(
+    targetMesh,
+    activeMissiles: any[] = [],
+    now: number = -1
+): any[] {
+    if (
+        now === _inboundCacheAt
+        && targetMesh === _inboundCacheMesh
+        && activeMissiles === _inboundCacheActive
+    ) {
+        return _inboundCacheResult;
+    }
+
+    _inboundCacheAt = now;
+    _inboundCacheMesh = targetMesh;
+    _inboundCacheActive = activeMissiles;
+    _inboundCacheResult = missilesTargeting( targetMesh, activeMissiles );
+    return _inboundCacheResult;
+}
+
 /**
  * True when a missile was fired by a hostile relative to the defender.
  */

@@ -49,11 +49,15 @@ export default class Overlays {
     }
 
     activate() {
-        // Heads Up Display (HUD).
+        // Heads Up Display (HUD): spatial/toast on rAF; meters on UI timer.
         l.scenograph.overlays.hud = new HeadsUpDisplay();
         l.current_scene.animation_queue.push(
             l.scenograph.overlays.hud.animate
         );
+        l.ui.update_queue.push( {
+            callback: 'l.scenograph.overlays.hud.updateInstruments',
+            data: []
+        } );
 
         // Mini Map.
         l.scenograph.overlays.map = new Map();
@@ -156,6 +160,8 @@ export default class Overlays {
         if ( l.ui && l.ui.update_queue ) {
             l.ui.update_queue = l.ui.update_queue.filter(
                 item => item.callback !== 'l.scenograph.controls.touch.weapons.update'
+                    && item.callback !== 'l.scenograph.overlays.hud.updateInstruments'
+                    && item.callback !== 'l.scenograph.overlays.sensors.refreshContactsTable'
             );
         }
     }

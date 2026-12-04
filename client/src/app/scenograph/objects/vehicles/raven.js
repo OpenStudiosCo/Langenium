@@ -11,6 +11,7 @@ import * as THREE from 'three';
 import l from '@/helpers/l.js';
 import { brightenMaterial, proceduralMetalMaterial } from '@/scenograph/materials.js';
 import ExhaustPlume from '@/scenograph/effects/exhaust_plume.js';
+import { wireActorCombatPorts } from '@/scenograph/combat_ports.js';
 import PirateActor from '#/game/src/actors/pirate';
 import RavenObject from '#/game/src/objects/aircraft/raven';
 
@@ -128,6 +129,7 @@ export default class Raven {
         // startPosition is set from scene config when director.loadObject places the mesh.
 
         mesh.userData.actor = new PirateActor( mesh, l.current_scene.scene );
+        wireActorCombatPorts( mesh.userData.actor );
         l.scenograph.entityManager.add( mesh.userData.actor.entity );
 
         // Per-clone exhaust; YUKA steering drives the plume, not airSpeed.
@@ -182,23 +184,29 @@ export default class Raven {
     **/
     animate( delta ) {
 
-        if ( l.current_scene.settings.game_controls ) {
-            const ravenFactory = l.scenograph.objects.vehicles.raven;
-            ravenFactory.instances.forEach( raven => {
-                raven.userData.actor.animate( delta );
+        const ravenFactory = l.scenograph.objects.vehicles.raven;
+        const flightActive = !!( l.current_scene.settings && l.current_scene.settings.game_controls );
 
-                const plume = raven.userData.exhaustPlume;
-                if ( ! plume ) {
-                    return;
-                }
-                if ( raven.visible === false
-                    || ( raven.userData.object && raven.userData.object.respawning ) ) {
-                    plume.hide();
-                    return;
-                }
-                plume.update( ravenFactory.plumeSignalFor( raven ) );
-            } );
-        }
+        ravenFactory.instances.forEach( raven => {
+            const object = raven.userData.object;
+            if ( object ) {
+                // World skips systems + resolve while flight is paused.
+                object.worldFlightActive = flightActive && raven.visible !== false;
+            }
+
+            // Actor systems tick on World; presentation only here.
+            const plume = raven.userData.exhaustPlume;
+            if ( ! plume ) {
+                return;
+            }
+            if ( ! flightActive
+                || raven.visible === false
+                || ( object && object.respawning ) ) {
+                plume.hide();
+                return;
+            }
+            plume.update( ravenFactory.plumeSignalFor( raven ) );
+        } );
     }
 
 

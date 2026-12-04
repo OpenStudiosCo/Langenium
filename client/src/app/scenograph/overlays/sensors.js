@@ -311,6 +311,12 @@ export default class Sensors {
             return;
         }
 
+        if ( sprite.userData.labelText === text ) {
+            sprite.visible = true;
+            return;
+        }
+        sprite.userData.labelText = text;
+
         const canvas = sprite.userData.canvas;
         const texture = sprite.userData.texture;
         const context = canvas.getContext( '2d' );
@@ -835,6 +841,8 @@ export default class Sensors {
         this.setContactsCollapsed( this.preferCollapsedContacts() );
         this.syncSize();
         this.syncBlips();
+        this.syncContactsTable();
+        this.ensureContactsRefresh();
         this.restoreSelectionOnOpen();
         this.controls.update();
         this.renderer.render( this.scene, this.camera );
@@ -892,6 +900,7 @@ export default class Sensors {
 
     close() {
         this.open = false;
+        this.removeContactsRefresh();
         if ( this.container ) {
             this.container.hidden = true;
         }
@@ -1409,7 +1418,60 @@ export default class Sensors {
             this.selectionGuide.visible = false;
         }
 
-        this.syncContactsTable();
+        // Contacts table refreshes on the UI timer while open.
+    }
+
+    /**
+     * Drive the contacts table from l.ui.update_queue (~10 Hz) while open.
+     */
+    ensureContactsRefresh() {
+        if ( ! l.ui || ! l.ui.update_queue ) {
+            return;
+        }
+        const present = l.ui.update_queue.some( ( entry ) => {
+            return entry && entry.callback === 'l.scenograph.overlays.sensors.refreshContactsTable';
+        } );
+        if ( present ) {
+            this.contactsRefreshQueued = true;
+            return;
+        }
+        l.ui.update_queue.push( {
+            callback: 'l.scenograph.overlays.sensors.refreshContactsTable',
+            data: [],
+        } );
+        this.contactsRefreshQueued = true;
+    }
+
+    removeContactsRefresh() {
+        if ( ! this.contactsRefreshQueued || ! l.ui || ! l.ui.update_queue ) {
+            this.contactsRefreshQueued = false;
+            return;
+        }
+        l.ui.update_queue = l.ui.update_queue.filter( ( entry ) => {
+            return ! entry || entry.callback !== 'l.scenograph.overlays.sensors.refreshContactsTable';
+        } );
+        this.contactsRefreshQueued = false;
+    }
+
+    /**
+     * UI-timer hook: refresh contact distances / row selection while open.
+     *
+     * @method refreshContactsTable
+     * @memberof Sensors
+     * @global
+     */
+    refreshContactsTable() {
+        const sensors = l.scenograph.overlays.sensors;
+        if ( ! sensors || ! sensors.open ) {
+            if ( sensors ) {
+                sensors.removeContactsRefresh();
+            }
+            return;
+        }
+        sensors.syncContactsTable();
+        if ( sensors.selectedUuid && sensors.selectedMesh ) {
+            sensors.syncPanel();
+        }
     }
 
     /**

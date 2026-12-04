@@ -154,62 +154,7 @@ export default class Scenograph {
         this.entityManager = new YUKA.EntityManager();
         this.time = new YUKA.Time();
 
-        // Last accepted NPC poses for World structure collision.
-        this._npcLastPos = {};
-
     }
-
-    /**
-     * After YUKA moves NPC craft, reject poses that hit outdoor structure meshes.
-     * Hit tests go through World.structureCollision (same raycast probe as the player).
-     */
-    preventNpcStructureClip() {
-        const world = l.current_scene && l.current_scene.world;
-        if ( ! world || typeof world.segmentHitsStructure !== 'function' ) {
-            return;
-        }
-
-        const ravens = this.objects
-            && this.objects.vehicles
-            && this.objects.vehicles.raven
-            && this.objects.vehicles.raven.instances;
-        if ( ! ravens ) {
-            return;
-        }
-
-        for ( let i = 0; i < ravens.length; i++ ) {
-            const mesh = ravens[ i ];
-            if ( ! mesh || ! mesh.uuid ) {
-                continue;
-            }
-
-            const pos = mesh.position;
-            const last = this._npcLastPos[ mesh.uuid ];
-            if ( ! last ) {
-                this._npcLastPos[ mesh.uuid ] = { x: pos.x, y: pos.y, z: pos.z };
-                continue;
-            }
-
-            if ( world.segmentHitsStructure( last, pos ) ) {
-                pos.x = last.x;
-                pos.y = last.y;
-                pos.z = last.z;
-                const actor = mesh.userData && mesh.userData.actor;
-                const entity = actor && actor.entity;
-                if ( entity ) {
-                    entity.position.set( pos.x, pos.y, pos.z );
-                    if ( entity.velocity ) {
-                        entity.velocity.set( 0, 0, 0 );
-                    }
-                }
-                mesh.updateMatrix();
-                continue;
-            }
-
-            this._npcLastPos[ mesh.uuid ] = { x: pos.x, y: pos.y, z: pos.z };
-        }
-    }
-
 
     /**
      * Game 3D initialiser, called by l when it's finished loading.
@@ -302,11 +247,20 @@ export default class Scenograph {
                 }
             }
 
+            // YUKA proposes NPC poses into aircraft.nextPosition.
             l.scenograph.entityManager.update( delta );
 
-            // NPC aircraft are moved by YUKA after the animation queue; resolve
-            // against World structure solids (same volumes as the player).
-            l.scenograph.preventNpcStructureClip();
+            // World owns flight move + structure resolve; step once per frame
+            // so commits stay vsync-aligned with mesh presentation.
+            const world = l.current_scene.world;
+            if ( world && typeof world.stepFlightCraft === 'function' ) {
+                world.stepFlightCraft( delta );
+            }
+
+            const player = l.scenograph.actors && l.scenograph.actors.player;
+            if ( player && typeof player.presentFlight === 'function' ) {
+                player.presentFlight( delta );
+            }
 
             updateTriggers( currentTime );
 

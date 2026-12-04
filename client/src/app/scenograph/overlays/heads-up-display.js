@@ -18,7 +18,7 @@ import {
     clearHullMeter,
     syncHullMeter,
 } from '@/scenograph/overlays/hull_integrity.js';
-import { missilesTargeting } from '#/game/src/combat/threats';
+import { missilesTargetingCached } from '#/game/src/combat/threats';
 import { drainCombatEvents } from '#/game/src/combat/events';
 import { combatantDisplayName } from '#/game/src/combat/naming';
 import { appendCombatEventsToLog } from '@/ui/combat_log.js';
@@ -590,28 +590,42 @@ export default class HeadsUpDisplay {
     }
 
     /**
-     * Animate hook.
-     *
-     * This method is called within the main animation loop and
-     * therefore must only reference global objects or properties.
+     * Animation-loop work: layout, combat event drain/toasts, inbound banner.
+     * Meter / table DOM runs on the UI timer via updateInstruments.
      *
      * @method animate
      * @memberof HeadsUpDisplay
      * @global
-     * @note All references within this method should be globally accessible.
-    **/
+     */
     animate() {
+        const hud = l.scenograph.overlays.hud;
+        if ( ! hud ) {
+            return;
+        }
 
-        l.scenograph.overlays.hud.syncCompactLayout();
+        hud.syncCompactLayout();
 
-        let hud = l.scenograph.overlays.hud;
-        // Drain combat → log even when instruments have no ship (death / hangar).
         const now = ( l.current_scene && l.current_scene.stats )
             ? l.current_scene.stats.currentTime
             : Date.now();
         hud.consumeCombatEvents( now );
+        hud.syncInboundWarning( now );
+    }
 
-        let ship = hud.getPlayerShip();
+    /**
+     * UI-timer instruments: speeds, hull meters, locked strip, CM charges, capacitor.
+     *
+     * @method updateInstruments
+     * @memberof HeadsUpDisplay
+     * @global
+     */
+    updateInstruments() {
+        const hud = l.scenograph.overlays.hud;
+        if ( ! hud ) {
+            return;
+        }
+
+        const ship = hud.getPlayerShip();
         if ( ! ship ) {
             return;
         }
@@ -639,7 +653,7 @@ export default class HeadsUpDisplay {
             hud.previousPlayerHitPoints
         );
         hud.syncLockedTargets();
-        hud.syncDefenceStatus();
+        hud.syncCountermeasureStatus();
 
         let charge = Math.max( 0, Math.min( 1, ship.capacitor ) );
         let chargePct = Math.round( charge * 100 );
@@ -798,21 +812,23 @@ export default class HeadsUpDisplay {
     }
 
     /**
-     * Missile inbound warning + countermeasure charge / cooldown readout.
+     * Inbound banner on the animation loop (time-sensitive).
      */
-    syncDefenceStatus() {
+    syncInboundWarning( now ) {
         const playerMesh = this.getPlayerMesh();
-        const actor = playerMesh && playerMesh.userData && playerMesh.userData.actor;
-        const active = l.scenograph.objects.projectiles.missile.active || [];
-        const inbound = missilesTargeting( playerMesh, active );
-        const now = l.current_scene.stats.currentTime;
+        const active = ( l.scenograph.objects
+            && l.scenograph.objects.projectiles
+            && l.scenograph.objects.projectiles.missile
+            && l.scenograph.objects.projectiles.missile.active )
+            ? l.scenograph.objects.projectiles.missile.active
+            : [];
+        const inbound = missilesTargetingCached( playerMesh, active, now );
 
         if ( this.missileWarningElement ) {
             this.missileWarningElement.hidden = inbound.length === 0;
             this.missileWarningElement.classList.toggle( 'active', inbound.length > 0 );
         }
 
-        // Dev diagnostics: log seeker state when enabled.
         if (
             l.config
             && l.config.settings
@@ -839,11 +855,21 @@ export default class HeadsUpDisplay {
                 } );
             }
         }
+    }
 
+    /**
+     * Countermeasure charge / cooldown readout (UI timer).
+     */
+    syncCountermeasureStatus() {
+        const playerMesh = this.getPlayerMesh();
+        const actor = playerMesh && playerMesh.userData && playerMesh.userData.actor;
         if ( ! this.countermeasuresElement || ! actor || ! actor.countermeasures ) {
             return;
         }
 
+        const now = ( l.current_scene && l.current_scene.stats )
+            ? l.current_scene.stats.currentTime
+            : Date.now();
         const cm = actor.countermeasures;
         if ( this.cmChargesElement ) {
             this.cmChargesElement.textContent = String( cm.charges );

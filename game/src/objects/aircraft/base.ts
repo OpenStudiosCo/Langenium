@@ -47,6 +47,12 @@ export default class BaseAircraft {
     public nextPosition:    Vec3 = { x: 0, y: 8.5, z: 0 };
     public startPosition:   Vec3 = { x: 0, y: 8.5, z: 0 };
     public rotation:        Vec3 = { x: 0, y: 0, z: 0 };
+    /**
+     * Client presentation pose after predict + reconcile toward World authority.
+     * Mesh reads these when set; sim systems always use position / rotation.
+     */
+    public presentPosition: Vec3 | null = null;
+    public presentRotation: Vec3 | null = null;
     // Hull proxy for World structure collision (metres).
     public aabb:            AABB = { halfSize: { x: 6, y: 3, z: 10 } };
 

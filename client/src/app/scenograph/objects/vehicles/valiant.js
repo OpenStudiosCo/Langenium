@@ -618,11 +618,15 @@ export default class Valiant {
     updateMesh( delta = 1 / 60 ) {
         const object = this.mesh.userData.object;
 
-        this.mesh.position.x = object.position.x;
-        this.mesh.position.y = object.position.y;
-        this.mesh.position.z = object.position.z;
-        this.mesh.rotation.y = object.rotation.y;
-        this.mesh.rotation.z = object.rotation.z;
+        // Prefer reconciled presentation pose (predict + soft-correct to World).
+        const position = object.presentPosition || object.position;
+        const rotation = object.presentRotation || object.rotation;
+
+        this.mesh.position.x = position.x;
+        this.mesh.position.y = position.y;
+        this.mesh.position.z = position.z;
+        this.mesh.rotation.y = rotation.y;
+        this.mesh.rotation.z = rotation.z;
 
         // Smooth nose pitch toward climb / dive from vertical speed.
         let targetPitch = 0;
@@ -636,7 +640,7 @@ export default class Valiant {
         const blend = 1 - Math.exp( -this.elevationPitchSmooth * Math.max( 0, delta ) );
         this.elevationPitch += ( targetPitch - this.elevationPitch ) * blend;
 
-        this.mesh.rotation.x = object.rotation.x + this.elevationPitch;
+        this.mesh.rotation.x = rotation.x + this.elevationPitch;
     }
 
     /**
@@ -655,9 +659,13 @@ export default class Valiant {
         const departing = l.mode === 'hangar' && l.scenograph.hangar && l.scenograph.hangar.departing;
         if ( departing || ( l.current_scene.objects.demoTour.ready && l.mode != 'hangar' ) ) {
             this.updateAnimation( delta );
-            if ( ! this.demo && l.mode != 'hangar' ) {
-                this.animateTrail();
-            }
+        }
+
+        // Hangar depart / demo: trail here. Piloted flight: presentFlight
+        // calls animateTrail after updateMesh so the plume matches the
+        // reconciled presentation pose (not a stale mesh transform).
+        if ( departing || this.demo ) {
+            this.animateTrail();
         }
     }
 

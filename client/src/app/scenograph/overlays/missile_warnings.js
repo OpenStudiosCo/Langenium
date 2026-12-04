@@ -10,7 +10,7 @@
  * Internal libs and helpers.
  */
 import l from '@/helpers/l.js';
-import { isHostileMissile, missilesTargeting } from '#/game/src/combat/threats';
+import { isHostileMissile, missilesTargetingCached } from '#/game/src/combat/threats';
 
 /**
  * Vendor libs and base class.
@@ -71,7 +71,10 @@ export default class MissileWarnings {
             && l.scenograph.objects.projectiles.missile.active
             ? l.scenograph.objects.projectiles.missile.active
             : [];
-        const inbound = missilesTargeting( playerMesh, active );
+        const now = ( l.current_scene && l.current_scene.stats )
+            ? l.current_scene.stats.currentTime
+            : -1;
+        const inbound = missilesTargetingCached( playerMesh, active, now );
         const seen = {};
         const scanners = l.scenograph.overlays.scanners;
 
@@ -112,8 +115,11 @@ export default class MissileWarnings {
                 }
             }
 
-            marker.classList.remove( 'far', 'near', 'close' );
-            marker.classList.add( rangeClass );
+            if ( marker.dataset.range !== rangeClass ) {
+                marker.classList.remove( 'far', 'near', 'close' );
+                marker.classList.add( rangeClass );
+                marker.dataset.range = rangeClass;
+            }
             marker.style.display = 'block';
             marker.style.left = `${ x - 12 }px`;
             marker.style.top = `${ y - 12 }px`;

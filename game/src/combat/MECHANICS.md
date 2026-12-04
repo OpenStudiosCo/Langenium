@@ -2,7 +2,11 @@
 
 Shared game-core rules used by player and AI aircraft.
 
-**Ownership split:** Guidance, divert, damage and charge/cooldown rules live in the game core. The client owns the simulation tick (calling `simulate` / `hitCalculation`), the live missile registry, decoy mesh presentation, and end-of-life mesh disposal. Presentation must not write seeker identity — that stays in `divertTo` / `resumeOriginalTarget` / `getSeekMesh`.
+**Ownership split:** Guidance, divert, damage and charge/cooldown rules live in the game core. Flight uses **client prediction + World authority**: both integrate `move()` from the same snapshot; only World runs structure resolve. Presentation soft-corrects toward authority when poses drift (`flightReconcile.ts`) — same idea as multiplayer latency reconciliation. Client writes `aircraft.controls`; mesh reads `presentPosition` / `presentRotation`. Actor systems (scanners, weapons, countermeasures) advance on the World flight step via injected `combatPorts`.
+
+The client still owns the **missile/decoy projectile tick** (calling `simulate` / `hitCalculation`), the live missile registry, decoy mesh presentation, and end-of-life mesh disposal. Presentation must not write seeker identity — that stays in `divertTo` / `resumeOriginalTarget` / `getSeekMesh`.
+
+Sensor **overlays** (HUD/map/sensors modal) are client presentation over the shared game scanners subsystem; they must not mutate world state.
 
 ## Missile guidance
 
@@ -71,3 +75,11 @@ Pirates use the same `deployCountermeasure()` path with reaction delay and chanc
 - Overlay ammunition modifiers onto `MissileConfig` (`trackRange`, `maxTurnRate`).
 - Keep guidance and divert rules in the game core.
 - Point-defence should retarget or destroy seekers through the same divert/intercept paths.
+
+## Follow-up — World-owned projectile authority
+
+Not done in the combat-systems remediation. Next intentional step:
+
+1. Move authoritative missile/decoy `simulate` + registry onto World (or a World-owned combat system); client becomes presenter only.
+2. Replace the module-global combat event bus with a per-World (or per-instance) queue.
+3. Server parity beyond `commitNextPosition` — host the same World flight + combat contracts so multiplayer is not client-authoritative.

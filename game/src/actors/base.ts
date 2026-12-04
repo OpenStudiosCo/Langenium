@@ -13,6 +13,17 @@ import Weapons from '../systems/weapons.ts';
 import Countermeasures from '../systems/countermeasures.ts';
 import { missilesTargeting } from '../combat/threats.ts';
 
+/**
+ * Client / test-injected combat I/O so production actors need not read `l`.
+ */
+export type CombatPorts = {
+    now?: () => number;
+    activeMissiles?: () => any[];
+    presentDecoy?: ( decoy: any ) => void;
+    disposeDecoy?: ( decoy: any ) => void;
+    forceAiCountermeasures?: () => boolean;
+};
+
 export default class BaseActor {
 
     entity;
@@ -21,6 +32,7 @@ export default class BaseActor {
     scanners;
     weapons;
     countermeasures;
+    combatPorts: CombatPorts;
 
     constructor( mesh, scene, type = 'vehicle' ) {
         /**
@@ -37,6 +49,8 @@ export default class BaseActor {
          */
         this.type = type;
 
+        this.combatPorts = {};
+
         if ( this.type == 'vehicle' ) {
             /**
              * Use the YUKA vehicle entity.
@@ -52,6 +66,13 @@ export default class BaseActor {
         }
     }
 
+    /**
+     * Wire clock / missile registry / decoy presentation without reading `l`.
+     */
+    setCombatPorts( ports: CombatPorts = {} ) {
+        this.combatPorts = ports || {};
+    }
+
     sync( entity, renderComponent ) {
 
         // "5" is the bot floor limit as they are a little unpredictable with elastic motion
@@ -59,8 +80,26 @@ export default class BaseActor {
             entity.position.y = 5;
         }
 
+        // Propose pose for World structure resolve; do not authoritatively
+        // commit mesh position here — World.checkStructureCollisions owns that.
+        const object = renderComponent.userData && renderComponent.userData.object;
+        if ( object && object.nextPosition ) {
+            object.nextPosition.x = entity.position.x;
+            object.nextPosition.y = entity.position.y;
+            object.nextPosition.z = entity.position.z;
+        }
+
         renderComponent.matrix.copy( entity.worldMatrix );
-        renderComponent.position.copy( entity.position );
+        if ( object && object.position ) {
+            renderComponent.position.set(
+                object.position.x,
+                object.position.y,
+                object.position.z
+            );
+        }
+        else {
+            renderComponent.position.copy( entity.position );
+        }
 
     }
 
@@ -82,44 +121,43 @@ export default class BaseActor {
     }
 
     /**
-     * Scene clock when available; injectable for headless tests.
+     * Scene clock via combatPorts; optional override for tests.
      */
     getCombatNow( now?: number ): number {
         if ( typeof now === 'number' ) {
             return now;
         }
-        if ( typeof l !== 'undefined' && l.current_scene && l.current_scene.stats ) {
-            return l.current_scene.stats.currentTime;
+        if ( this.combatPorts && typeof this.combatPorts.now === 'function' ) {
+            return this.combatPorts.now();
         }
         return ( typeof performance !== 'undefined' ) ? performance.now() : Date.now();
     }
 
     /**
-     * Live missile registry when available; injectable for headless tests.
+     * Live missile registry via combatPorts; optional override for tests.
      */
     getActiveMissiles( activeMissiles?: any[] ): any[] {
         if ( Array.isArray( activeMissiles ) ) {
             return activeMissiles;
         }
-        if ( typeof l !== 'undefined' && l.scenograph && l.scenograph.objects ) {
-            return l.scenograph.objects.projectiles.missile.active || [];
+        if ( this.combatPorts && typeof this.combatPorts.activeMissiles === 'function' ) {
+            return this.combatPorts.activeMissiles() || [];
         }
         return [];
     }
 
     /**
-     * Client presentation hooks — no-ops outside the browser composition root.
+     * Client presentation hooks — no-ops unless combatPorts are wired.
      */
     presentDecoy( decoy ) {
-        if ( typeof l !== 'undefined' && l.scenograph && l.scenograph.objects.projectiles.decoy ) {
-            l.scenograph.objects.projectiles.decoy.present( decoy );
+        if ( this.combatPorts && typeof this.combatPorts.presentDecoy === 'function' ) {
+            this.combatPorts.presentDecoy( decoy );
         }
     }
 
     disposeDecoy( decoy ) {
-        if ( decoy && decoy.mesh && typeof l !== 'undefined'
-            && l.scenograph && l.scenograph.objects.projectiles.decoy ) {
-            l.scenograph.objects.projectiles.decoy.disposeDecoy( decoy );
+        if ( decoy && this.combatPorts && typeof this.combatPorts.disposeDecoy === 'function' ) {
+            this.combatPorts.disposeDecoy( decoy );
         }
     }
 

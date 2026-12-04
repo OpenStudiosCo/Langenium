@@ -325,6 +325,21 @@ export default class Director {
         object.userData.object.startPosition.z = config.position.z;
       }
 
+      // Keep the game aircraft pose aligned with the placed mesh before World ticks.
+      if ( object.userData.object && object.userData.object.position ) {
+        object.userData.object.position.x = object.position.x;
+        object.userData.object.position.y = object.position.y;
+        object.userData.object.position.z = object.position.z;
+        object.userData.object.nextPosition.x = object.position.x;
+        object.userData.object.nextPosition.y = object.position.y;
+        object.userData.object.nextPosition.z = object.position.z;
+        if ( object.userData.object.rotation && object.rotation ) {
+          object.userData.object.rotation.x = object.rotation.x;
+          object.userData.object.rotation.y = object.rotation.y;
+          object.userData.object.rotation.z = object.rotation.z;
+        }
+      }
+
       // Pirate (and similar) AI patrols are built at construction time, before
       // this pose is applied — re-anchor them now that the mesh is placed.
       if (
@@ -332,6 +347,17 @@ export default class Director {
         && typeof object.userData.actor.repositionPatrol === 'function'
       ) {
         object.userData.actor.repositionPatrol();
+      }
+
+      // Steered NPC aircraft: YUKA proposes, World resolves structure collisions.
+      if (
+        object.userData.object
+        && object.userData.actor
+        && this.world
+        && typeof this.world.registerFlightCraft === 'function'
+        && object.userData.objectClass === 'bot'
+      ) {
+        this.registerSteeredFlightCraft( object );
       }
 
       object.name = config.name;
@@ -342,6 +368,39 @@ export default class Director {
       l.current_scene.scene.add(
         object
       );
+    }
+
+    /**
+     * Register a YUKA-steered aircraft so World owns structure resolve.
+     */
+    registerSteeredFlightCraft( mesh ) {
+      const craft = mesh.userData.object;
+      const actor = mesh.userData.actor;
+      if ( ! craft || ! this.world ) {
+        return;
+      }
+
+      craft.worldFlightActive = false;
+      craft.reconcileSteeringPose = () => {
+        const entity = actor && actor.entity;
+        if ( ! entity || ! entity.position ) {
+          return;
+        }
+        const dx = entity.position.x - craft.position.x;
+        const dy = entity.position.y - craft.position.y;
+        const dz = entity.position.z - craft.position.z;
+        const drifted = ( dx * dx + dy * dy + dz * dz ) > 0.0001;
+        entity.position.set( craft.position.x, craft.position.y, craft.position.z );
+        if ( drifted && entity.velocity ) {
+          entity.velocity.set( 0, 0, 0 );
+        }
+        mesh.position.set( craft.position.x, craft.position.y, craft.position.z );
+        if ( typeof mesh.updateMatrix === 'function' ) {
+          mesh.updateMatrix();
+        }
+      };
+
+      this.world.registerFlightCraft( craft, { mode: 'steered', actor } );
     }
 
     async setupSceneDefaults() {

@@ -234,6 +234,63 @@ export default class HeadsUpDisplay {
             this.afterburnerTrayOpen = false;
             this.afterburnerControls.setAttribute( 'aria-expanded', 'true' );
         }
+
+        this.syncLockedTargetsLayout();
+    }
+
+    /**
+     * Compact layouts: park the combat strip below map / capacitor / Recentre
+     * using measured boxes so it never sits underneath the capacitor card.
+     */
+    syncLockedTargetsLayout() {
+        const strip = this.lockedTargetsElement;
+        if ( ! strip ) {
+            return;
+        }
+
+        if ( ! this.compactMode ) {
+            strip.style.top = '';
+            strip.style.left = '';
+            strip.style.right = '';
+            strip.style.transform = '';
+            strip.style.maxWidth = '';
+            strip.style.zIndex = '';
+            return;
+        }
+
+        const hudRect = this.container.getBoundingClientRect();
+        let clearBottom = 0;
+
+        const pushBottom = ( element ) => {
+            if ( ! element ) {
+                return;
+            }
+            const style = window.getComputedStyle( element );
+            if ( style.display === 'none' || style.visibility === 'hidden' ) {
+                return;
+            }
+            const rect = element.getBoundingClientRect();
+            if ( rect.height <= 0 || rect.width <= 0 ) {
+                return;
+            }
+            clearBottom = Math.max( clearBottom, rect.bottom - hudRect.top );
+        };
+
+        pushBottom( this.capacitorElement );
+        pushBottom( document.querySelector( '#game_overlay #map' ) );
+        pushBottom( document.querySelector( '#game_overlay #axis_orbit' ) );
+
+        // Fallback if nothing measured yet (first frame before layout).
+        if ( clearBottom < 48 ) {
+            clearBottom = this.portraitMode ? 180 : 140;
+        }
+
+        strip.style.top = Math.ceil( clearBottom + 10 ) + 'px';
+        strip.style.left = '50%';
+        strip.style.right = 'auto';
+        strip.style.transform = 'translateX(-50%)';
+        strip.style.maxWidth = 'min(20rem, calc(100dvw - 1.5rem))';
+        strip.style.zIndex = '6';
     }
 
     bindAfterburnerControls() {
@@ -529,7 +586,10 @@ export default class HeadsUpDisplay {
                 const isActive = visualLockUuid === uuid;
                 lockButton.classList.toggle( 'is-active', isActive );
                 lockButton.setAttribute( 'aria-pressed', isActive ? 'true' : 'false' );
-                lockButton.textContent = isActive ? 'Tracking' : 'Lock on';
+                lockButton.setAttribute(
+                    'aria-label',
+                    isActive ? 'Release visual lock' : 'Lock camera on target'
+                );
             }
 
             previous = hud.lockedTargetHitPoints[ uuid ];
@@ -550,6 +610,7 @@ export default class HeadsUpDisplay {
         }
 
         hud.lockedTargetsElement.hidden = locked.length === 0;
+        hud.syncLockedTargetsLayout();
     }
 
     // Map pointer position around the dial to a 0..1 threshold (snapped to segments).

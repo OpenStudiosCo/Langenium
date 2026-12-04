@@ -362,7 +362,7 @@
             .hud-locked-target {
                 box-sizing: border-box;
                 display: grid;
-                grid-template-columns: minmax(0, 1fr) minmax(7rem, 1.2fr);
+                grid-template-columns: minmax(0, 1fr) minmax(7rem, 1.2fr) auto;
                 align-items: center;
                 column-gap: 0.55rem;
                 padding: 0.4rem 0.75rem 0.35rem;
@@ -395,20 +395,40 @@
             }
 
             .hud-visual-lock {
-                margin-top: 0.35rem;
                 pointer-events: auto;
-                padding: 0.1rem 0.2rem 0.05rem;
-                font-size: 0.55rem;
-                letter-spacing: 0.06em;
-                line-height: 1;
-                border-width: 10px;
-                border-image-width: 20px;
+                // Border-image chrome needs room — keep the hit target large enough
+                // that the lock / release glyph stays visible inside the frame.
+                box-sizing: border-box;
+                width: 2.6rem;
+                height: 2.6rem;
+                min-width: 2.6rem;
+                padding: 0;
+                border-width: 12px;
+                border-image-width: 24px;
                 color: #8fa2ff;
 
                 &.is-active {
                     color: #fff;
                     border-image-source: url("/assets/borders/border-07.png");
                 }
+            }
+
+            .hud-visual-lock-icon {
+                display: none;
+                width: 1rem;
+                height: 1rem;
+                line-height: 0;
+
+                svg {
+                    display: block;
+                    width: 100%;
+                    height: 100%;
+                }
+            }
+
+            .hud-visual-lock:not(.is-active) .hud-visual-lock-icon--lock,
+            .hud-visual-lock.is-active .hud-visual-lock-icon--release {
+                display: block;
             }
 
             .hull-meter {
@@ -1083,50 +1103,62 @@
             right: 15.625dvw;
         }
 
-        // Compact (phones): capacitor up top; afterburner is a bottom slideout tray.
+        // Compact: top/left are set in JS (syncLockedTargetsLayout) from measured
+        // capacitor / map / Recentre boxes so the strip cannot sit under the gauge.
         ^[1].compact ^[1..1]-locked-targets {
-            top: calc(@css{ min(2.5dvw, 2.5dvh) } + 102px);
-            min-width: 170px;
-            max-width: min(300px, 72dvw);
+            min-width: 0;
+            width: max-content;
             gap: 0.25rem;
 
             .hud-locked-target {
-                grid-template-columns: minmax(0, 1fr) minmax(5.5rem, 1.1fr);
-                column-gap: 0.35rem;
-                padding: 0.28rem 0.55rem 0.22rem;
+                grid-template-columns: minmax(0, 1fr) auto auto;
+                column-gap: 0.45rem;
+                padding: 0.35rem 0.55rem 0.3rem;
             }
 
             .name {
-                font-size: 0.55rem;
+                font-size: 0.62rem;
                 letter-spacing: 0.06em;
             }
 
             .distance {
                 margin-top: 0.1rem;
-                font-size: 0.45rem;
+                font-size: 0.5rem;
             }
 
             .hud-visual-lock {
-                margin-top: 0.22rem;
-                font-size: 0.45rem;
-                border-width: 8px;
-                border-image-width: 16px;
+                width: 2.35rem;
+                height: 2.35rem;
+                min-width: 2.35rem;
+                border-width: 10px;
+                border-image-width: 20px;
+            }
+
+            .hud-visual-lock-icon {
+                width: 0.85rem;
+                height: 0.85rem;
             }
 
             .hull-meter {
-                column-gap: 0.22rem;
+                grid-template-columns: auto;
+                column-gap: 0;
+                justify-items: end;
 
+                // Bars disappear on narrow screens — percentage only.
                 .track {
-                    height: 7px;
+                    display: none;
                 }
 
-                .segments {
-                    gap: 1px;
-                    padding: 1px;
+                .readout {
+                    display: block;
                 }
 
                 .pct {
-                    font-size: 0.45rem;
+                    display: block;
+                    font-size: 0.78rem;
+                    font-weight: 700;
+                    min-width: 2.4rem;
+                    text-align: right;
                 }
             }
         }
@@ -1532,6 +1564,15 @@
             border-image-width: 20px;
             color: #8fa2ff;
             transform: translate(-15%, -15%);
+        }
+
+        // Small screens: sit to the right of the disc so the map stays readable.
+        @media (max-width: 900px), (max-height: 700px) {
+            .map_sensors_open {
+                top: 0;
+                left: 100%;
+                transform: translate(0.4rem, 0);
+            }
         }
 
         #map-fov {

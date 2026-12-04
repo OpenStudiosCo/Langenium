@@ -1854,6 +1854,8 @@ export default class Sensors {
         }
         if ( this.lockButton ) {
             this.lockButton.disabled = true;
+            this.lockButton.textContent = 'Lock';
+            this.lockButton.setAttribute( 'aria-label', 'Lock sensors target' );
         }
         if ( this.nameElement ) {
             this.nameElement.textContent = '—';
@@ -1865,6 +1867,17 @@ export default class Sensors {
         if ( this.distanceElement ) {
             this.distanceElement.textContent = '—';
         }
+    }
+
+    /**
+     * True when the sensors selection is the active camera visual lock.
+     */
+    isSelectedVisuallyLocked() {
+        const player = l.scenograph.actors && l.scenograph.actors.player;
+        if ( ! player || ! player.visualLockTarget || ! this.selectedMesh ) {
+            return false;
+        }
+        return player.visualLockTarget.uuid === this.selectedMesh.uuid;
     }
 
     syncPanel() {
@@ -1897,6 +1910,7 @@ export default class Sensors {
 
         const faction = this.factionLabel( playerObject, targetObject );
         const colour = this.blipColour( playerObject, targetObject );
+        const alreadyLocked = this.isSelectedVisuallyLocked();
 
         this.panel.hidden = false;
         if ( this.nameElement ) {
@@ -1911,6 +1925,11 @@ export default class Sensors {
         }
         if ( this.lockButton ) {
             this.lockButton.disabled = false;
+            this.lockButton.textContent = alreadyLocked ? 'Release target' : 'Lock';
+            this.lockButton.setAttribute(
+                'aria-label',
+                alreadyLocked ? 'Release visual lock' : 'Lock sensors target'
+            );
         }
     }
 
@@ -1920,7 +1939,20 @@ export default class Sensors {
         }
 
         const player = l.scenograph.actors && l.scenograph.actors.player;
-        if ( ! player || typeof player.setVisualLock !== 'function' ) {
+        if ( ! player ) {
+            return;
+        }
+
+        // Same contact as the active visual lock — release instead of re-locking.
+        if ( this.isSelectedVisuallyLocked() ) {
+            if ( typeof player.clearVisualLock === 'function' ) {
+                player.clearVisualLock();
+            }
+            this.syncPanel();
+            return;
+        }
+
+        if ( typeof player.setVisualLock !== 'function' ) {
             return;
         }
 

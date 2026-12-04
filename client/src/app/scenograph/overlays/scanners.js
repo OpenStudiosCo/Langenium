@@ -1,6 +1,6 @@
 /***
  * @name            Scanners
- * @description     Draws shapes that track the players scanners.
+ * @description     Presentation overlay for the shared game scanners subsystem (does not mutate world state).
  * @namespace       l.scenograph.overlays.scanners
  * @memberof        l.scenograph.overlays
  * @global

@@ -1,7 +1,9 @@
 /**
  * Missile
  *
- * Client presentation and lifecycle. Guidance and damage live in the game core.
+ * Client presentation and lifecycle: simulate tick, live registry, mesh disposal.
+ * Guidance, damage and seeker identity stay in the game core
+ * (`divertTo` / `resumeOriginalTarget` / `getSeekMesh`).
  */
 
 /**

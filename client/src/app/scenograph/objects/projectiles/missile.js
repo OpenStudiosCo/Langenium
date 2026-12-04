@@ -236,8 +236,14 @@ export default class Missile {
     /**
      * Animate hook.
      *
-     * @param {number} delta Seconds since last frame (from scenograph clock).
-     */
+     * This method is called within the main animation loop and
+     * therefore must only reference global objects or properties.
+     *
+     * @method animate
+     * @memberof Missile
+     * @global
+     * @note All references within this method should be globally accessible.
+    **/
     animate( delta ) {
         const destroyedTargets = new Set();
         const now = l.current_scene.stats.currentTime;

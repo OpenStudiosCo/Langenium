@@ -663,13 +663,16 @@ export default class HeadsUpDisplay {
     }
 
     /**
-     * Animation-loop work: layout, combat event drain/toasts, inbound banner.
-     * Meter / table DOM runs on the UI timer via updateInstruments.
+     * Animate hook.
+     *
+     * This method is called within the main animation loop and
+     * therefore must only reference global objects or properties.
      *
      * @method animate
      * @memberof HeadsUpDisplay
      * @global
-     */
+     * @note All references within this method should be globally accessible.
+    **/
     animate() {
         const hud = l.scenograph.overlays.hud;
         if ( ! hud ) {

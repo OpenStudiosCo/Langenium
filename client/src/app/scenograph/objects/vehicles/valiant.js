@@ -618,9 +618,13 @@ export default class Valiant {
     updateMesh( delta = 1 / 60 ) {
         const object = this.mesh.userData.object;
 
-        // Prefer reconciled presentation pose (predict + soft-correct to World).
-        const position = object.presentPosition || object.position;
-        const rotation = object.presentRotation || object.rotation;
+        // Presentation pose is only authoritative while World flight is active.
+        // Hangar dock / depart / reset write sim pose and must not keep a stale present*.
+        const usePresent = object.worldFlightActive
+            && object.presentPosition
+            && object.presentRotation;
+        const position = usePresent ? object.presentPosition : object.position;
+        const rotation = usePresent ? object.presentRotation : object.rotation;
 
         this.mesh.position.x = position.x;
         this.mesh.position.y = position.y;

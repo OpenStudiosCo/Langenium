@@ -161,6 +161,10 @@ export default class hangarRoute {
       place( ship, 0, -7.5, -2.5 );
       ship.airSpeed = 0;
       ship.verticalSpeed = 0;
+      if ( typeof ship.clearPresentationPose === 'function' ) {
+          ship.clearPresentationPose();
+      }
+      ship.worldFlightActive = false;
 
       place( l.scenograph.actors.player.actorInstance.object, 0, -2.5, 10 );
 

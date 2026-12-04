@@ -235,6 +235,20 @@ export default class BaseAircraft {
     }
 
     /**
+     * Drop reconciled presentation so the mesh follows sim pose again
+     * (hangar dock, reset, save apply — intentional teleports).
+     */
+    clearPresentationPose(): void {
+        this.presentPosition = null;
+        this.presentRotation = null;
+        this.nextPosition = {
+            x: this.position.x,
+            y: this.position.y,
+            z: this.position.z,
+        };
+    }
+
+    /**
      * Bring this craft back at its start, on its existing patrol.
      * Player ships and the demo tour stay hidden unless that craft is in play.
      */

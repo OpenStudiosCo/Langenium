@@ -150,6 +150,11 @@ export default class Player {
                 object.rotation.z = this.spawn.rotation.z;
             }
 
+            if ( typeof object.clearPresentationPose === 'function' ) {
+                object.clearPresentationPose();
+            }
+            object.worldFlightActive = false;
+
             this.vehicle.updateMesh();
         }
 

@@ -2,12 +2,6 @@
   "name": "game",
   "version": "1.0.0",
   "main": "index.js",
-  "directories": {
-    "test": "tests"
-  },
-  "scripts": {
-    "test": "node --experimental-strip-types tests/missile_guidance.test.mjs"
-  },
   "keywords": [],
   "author": "",
   "license": "ISC",

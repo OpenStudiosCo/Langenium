@@ -3,7 +3,8 @@
  *
  * Hangar walking stays on authored AABBs in World.checkHangarCollisions.
  * Outdoor solids use mesh raycasts: the client registers a probe, this module
- * owns propose → test → commit/reject.
+ * owns propose → test → commit/reject, with axis slides so a wall contact
+ * cannot trap vertical escape (e.g. low-power descent).
  */
 
 import { Vec3 } from '../types';
@@ -34,6 +35,11 @@ export type FlightMover = {
 const EPSILON = 0.001;
 // Nudge past the travelled segment so grazing contacts still register.
 const RAY_SLACK = 8;
+const DEFAULT_HALF_SIZE: Vec3 = { x: 6, y: 3, z: 10 };
+
+function copyVec( source: Vec3 ): Vec3 {
+    return { x: source.x, y: source.y, z: source.z };
+}
 
 export default class StructureCollision {
 
@@ -77,38 +83,81 @@ export default class StructureCollision {
     }
 
     /**
-     * Aircraft path: centre ray plus small hull offsets, then commit or reject.
+     * Aircraft path: full move, then vertical / horizontal slides if blocked.
      */
     resolveMove( mover: FlightMover ): boolean {
         if ( ! mover || ! mover.position || ! mover.nextPosition ) {
             return false;
         }
 
-        if ( this.moveBlocked( mover ) ) {
-            this.rejectMove( mover );
-            return false;
+        const from = mover.position;
+        const proposed = copyVec( mover.nextPosition );
+        const halfSize = ( mover.aabb && mover.aabb.halfSize )
+            ? mover.aabb.halfSize
+            : DEFAULT_HALF_SIZE;
+
+        if ( ! this.pathBlocked( from, proposed, halfSize, true ) ) {
+            this.commit( mover );
+            return true;
         }
 
-        if ( typeof mover.commitNextPosition === 'function' ) {
-            mover.commitNextPosition();
+        // Vertical slide (centre ray only): lets low-power descent clear a wall.
+        const vertical = { x: from.x, y: proposed.y, z: from.z };
+        if (
+            Math.abs( vertical.y - from.y ) > EPSILON
+            && ! this.pathBlocked( from, vertical, halfSize, false )
+        ) {
+            mover.nextPosition.x = vertical.x;
+            mover.nextPosition.y = vertical.y;
+            mover.nextPosition.z = vertical.z;
+            if ( typeof mover.airSpeed === 'number' ) {
+                mover.airSpeed = 0;
+            }
+            this.commit( mover );
+            return true;
         }
-        return true;
+
+        // Horizontal slide: keep lateral progress when vertical is blocked.
+        const horizontal = { x: proposed.x, y: from.y, z: proposed.z };
+        if (
+            (
+                Math.abs( horizontal.x - from.x ) > EPSILON
+                || Math.abs( horizontal.z - from.z ) > EPSILON
+            )
+            && ! this.pathBlocked( from, horizontal, halfSize, true )
+        ) {
+            mover.nextPosition.x = horizontal.x;
+            mover.nextPosition.y = horizontal.y;
+            mover.nextPosition.z = horizontal.z;
+            if ( typeof mover.verticalSpeed === 'number' ) {
+                mover.verticalSpeed = 0;
+            }
+            this.commit( mover );
+            return true;
+        }
+
+        this.rejectMove( mover );
+        return false;
     }
 
     /**
-     * Centre segment plus lateral / vertical offset rays from the hull halfSize.
+     * Centre segment, optionally plus hull-offset rays.
+     * Wall-escape slides use centre-only so offset rays do not poke into the mesh.
      */
-    moveBlocked( mover: FlightMover ): boolean {
-        const from = mover.position;
-        const to = mover.nextPosition;
+    pathBlocked(
+        from: Vec3,
+        to: Vec3,
+        halfSize: Vec3,
+        useHullOffsets: boolean
+    ): boolean {
         if ( this.segmentBlocked( from, to ) ) {
             return true;
         }
 
-        // Prefer authored aircraft halfSize when present.
-        const halfSize = mover.aabb && mover.aabb.halfSize
-            ? mover.aabb.halfSize
-            : { x: 6, y: 3, z: 10 };
+        if ( ! useHullOffsets ) {
+            return false;
+        }
+
         const hx = halfSize.x;
         const hy = halfSize.y;
         const hz = halfSize.z * 0.35;
@@ -134,13 +183,6 @@ export default class StructureCollision {
         return false;
     }
 
-    /**
-     * NPC / free-position path: if next is blocked from last, keep last.
-     */
-    resolvePositions( last: Vec3, next: Vec3 ): boolean {
-        return ! this.segmentBlocked( last, next );
-    }
-
     rejectMove( mover: FlightMover ) {
         if ( typeof mover.airSpeed === 'number' ) {
             mover.airSpeed = 0;
@@ -151,6 +193,12 @@ export default class StructureCollision {
         mover.nextPosition.x = mover.position.x;
         mover.nextPosition.y = mover.position.y;
         mover.nextPosition.z = mover.position.z;
+    }
+
+    private commit( mover: FlightMover ) {
+        if ( typeof mover.commitNextPosition === 'function' ) {
+            mover.commitNextPosition();
+        }
     }
 
 }

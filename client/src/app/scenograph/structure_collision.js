@@ -22,11 +22,25 @@ const SOLID_OBJECT_CLASSES = new Set( [
     'structure',
 ] );
 
+const MESH_CACHE_MS = 1000;
+
+let cachedMeshes = null;
+let cachedAt = 0;
+
 /**
  * Collect outdoor structure roots the flight probe may hit.
  * Hangar interiors stay on World AABB walking collision.
  */
-export function collectSolidStructureMeshes() {
+export function collectSolidStructureMeshes( forceRefresh = false ) {
+    const now = performance.now();
+    if (
+        ! forceRefresh
+        && cachedMeshes
+        && ( now - cachedAt ) < MESH_CACHE_MS
+    ) {
+        return cachedMeshes;
+    }
+
     const meshes = [];
     const seen = new Set();
 
@@ -65,10 +79,8 @@ export function collectSolidStructureMeshes() {
         }
     }
 
-    if ( l.current_scene && l.current_scene.objects && l.current_scene.objects.platform ) {
-        add( l.current_scene.objects.platform.mesh );
-    }
-
+    cachedMeshes = meshes;
+    cachedAt = now;
     return meshes;
 }
 
@@ -79,6 +91,9 @@ export function bindWorldStructureRaycast( world ) {
     if ( ! world || typeof world.setStructureRaycast !== 'function' ) {
         return;
     }
+
+    // Refresh once at bind so newly loaded instances are included.
+    collectSolidStructureMeshes( true );
 
     const raycaster = new THREE.Raycaster();
     const origin = new THREE.Vector3();

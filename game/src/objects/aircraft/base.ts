@@ -566,36 +566,6 @@ export default class BaseAircraft {
 
     }
 
-    public getAABB() {
-        return {
-            min: {
-                x: this.position.x - this.aabb.halfSize.x,
-                y: this.position.y - this.aabb.halfSize.y,
-                z: this.position.z - this.aabb.halfSize.z,
-            },
-            max: {
-                x: this.position.x + this.aabb.halfSize.x,
-                y: this.position.y + this.aabb.halfSize.y,
-                z: this.position.z + this.aabb.halfSize.z,
-            },
-        };
-    }
-
-    public getAABBNext() {
-        return {
-            min: {
-                x: this.nextPosition.x - this.aabb.halfSize.x,
-                y: this.nextPosition.y - this.aabb.halfSize.y,
-                z: this.nextPosition.z - this.aabb.halfSize.z,
-            },
-            max: {
-                x: this.nextPosition.x + this.aabb.halfSize.x,
-                y: this.nextPosition.y + this.aabb.halfSize.y,
-                z: this.nextPosition.z + this.aabb.halfSize.z,
-            },
-        };
-    }
-
     public commitNextPosition() {
         this.position = {
             x: this.nextPosition.x,

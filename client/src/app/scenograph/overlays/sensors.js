@@ -910,15 +910,6 @@ export default class Sensors {
         }
     }
 
-    // Public aliases matching the plan wording.
-    openSensors() {
-        this.openOverlay();
-    }
-
-    closeSensors() {
-        this.close();
-    }
-
     syncSize() {
         if ( ! this.canvasHost || ! this.renderer ) {
             return;

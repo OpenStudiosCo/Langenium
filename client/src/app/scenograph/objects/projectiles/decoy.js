@@ -117,6 +117,17 @@ export default class Decoy {
         this.active = this.active.filter( ( entry ) => entry !== decoy );
     }
 
+    /**
+     * Animate hook.
+     *
+     * This method is called within the main animation loop and
+     * therefore must only reference global objects or properties.
+     *
+     * @method animate
+     * @memberof Decoy
+     * @global
+     * @note All references within this method should be globally accessible.
+    **/
     animate( delta ) {
         const now = l.current_scene.stats.currentTime;
         const dt = typeof delta === 'number' && delta > 0 ? delta : ( 1 / 60 );

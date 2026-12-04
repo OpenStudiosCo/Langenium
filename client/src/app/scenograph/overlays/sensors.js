@@ -2077,11 +2077,14 @@ export default class Sensors {
     /**
      * Animate hook.
      *
+     * This method is called within the main animation loop and
+     * therefore must only reference global objects or properties.
+     *
      * @method animate
      * @memberof Sensors
      * @global
      * @note All references within this method should be globally accessible.
-     */
+    **/
     animate() {
         const sensors = l.scenograph.overlays.sensors;
         if ( ! sensors || ! sensors.open ) {

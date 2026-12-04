@@ -54,11 +54,14 @@ export default class MissileWarnings {
     /**
      * Animate hook.
      *
+     * This method is called within the main animation loop and
+     * therefore must only reference global objects or properties.
+     *
      * @method animate
      * @memberof MissileWarnings
      * @global
      * @note All references within this method should be globally accessible.
-     */
+    **/
     animate( delta ) {
         const warnings = l.scenograph.overlays.missile_warnings;
         const playerMesh = l.scenograph.actors

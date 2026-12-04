@@ -10,12 +10,8 @@
  * Internal libs and helpers.
  */
 import l from '@/helpers/l.js';
+import { getPlayerMesh } from '@/scenograph/overlays/combat_helpers.js';
 import { isHostileMissile, missilesTargetingCached } from '#/game/src/combat/threats';
-
-/**
- * Vendor libs and base class.
- */
-import * as THREE from 'three';
 
 export default class MissileWarnings {
 
@@ -64,10 +60,7 @@ export default class MissileWarnings {
     **/
     animate( delta ) {
         const warnings = l.scenograph.overlays.missile_warnings;
-        const playerMesh = l.scenograph.actors
-            && l.scenograph.actors.player
-            && l.scenograph.actors.player.vehicle
-            && l.scenograph.actors.player.vehicle.mesh;
+        const playerMesh = getPlayerMesh();
         const active = l.scenograph.objects
             && l.scenograph.objects.projectiles
             && l.scenograph.objects.projectiles.missile
@@ -80,13 +73,10 @@ export default class MissileWarnings {
         const inbound = missilesTargetingCached( playerMesh, active, now );
         const seen = {};
         const scanners = l.scenograph.overlays.scanners;
-
-        const frustum = new THREE.Frustum();
-        const matrix = new THREE.Matrix4().multiplyMatrices(
-            l.scenograph.cameras.active.projectionMatrix,
-            l.scenograph.cameras.active.matrixWorldInverse
-        );
-        frustum.setFromProjectionMatrix( matrix );
+        // Reuse the frustum scanners built this frame (scanners.animate runs first).
+        const frustum = scanners && scanners.getFrameFrustum
+            ? scanners.getFrameFrustum()
+            : null;
 
         let i = 0;
         for ( i = 0; i < inbound.length; i++ ) {
@@ -102,7 +92,11 @@ export default class MissileWarnings {
             const marker = warnings.ensureMarker( missile.uuid );
             let x = warnings.offset;
             let y = warnings.offset;
-            if ( scanners && typeof scanners.getScreenCoordinates === 'function' ) {
+            if (
+                frustum
+                && scanners
+                && typeof scanners.getScreenCoordinates === 'function'
+            ) {
                 [ x, y ] = scanners.getScreenCoordinates( missile, frustum );
             }
 

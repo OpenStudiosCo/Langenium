@@ -15,6 +15,11 @@ export function copyVec( out: Vec3, source: Vec3 ): Vec3 {
     return out;
 }
 
+/** Allocate a new vector with the same components as `source`. */
+export function cloneVec( source: Vec3 ): Vec3 {
+    return { x: source.x, y: source.y, z: source.z };
+}
+
 export function addScaled( out: Vec3, base: Vec3, direction: Vec3, scale: number ): Vec3 {
     out.x = base.x + direction.x * scale;
     out.y = base.y + direction.y * scale;

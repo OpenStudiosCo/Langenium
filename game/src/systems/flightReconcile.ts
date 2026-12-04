@@ -7,6 +7,7 @@
  */
 
 import { Vec3 } from '../types';
+import { cloneVec } from '../combat/vectors.ts';
 
 export type FlightSnapshot = {
     position: Vec3;
@@ -29,15 +30,11 @@ export const RECONCILE_SNAP = 20;
 /** Exponential blend rate toward authority (higher = snappier). */
 export const RECONCILE_BLEND = 12;
 
-function copyVec( source: Vec3 ): Vec3 {
-    return { x: source.x, y: source.y, z: source.z };
-}
-
 export function captureFlightSnapshot( craft: any ): FlightSnapshot {
     return {
-        position: copyVec( craft.position ),
-        nextPosition: copyVec( craft.nextPosition || craft.position ),
-        rotation: copyVec( craft.rotation ),
+        position: cloneVec( craft.position ),
+        nextPosition: cloneVec( craft.nextPosition || craft.position ),
+        rotation: cloneVec( craft.rotation ),
         airSpeed: craft.airSpeed,
         verticalSpeed: craft.verticalSpeed,
         capacitor: craft.capacitor,
@@ -45,9 +42,9 @@ export function captureFlightSnapshot( craft: any ): FlightSnapshot {
 }
 
 export function restoreFlightSnapshot( craft: any, snap: FlightSnapshot ): void {
-    craft.position = copyVec( snap.position );
-    craft.nextPosition = copyVec( snap.nextPosition );
-    craft.rotation = copyVec( snap.rotation );
+    craft.position = cloneVec( snap.position );
+    craft.nextPosition = cloneVec( snap.nextPosition );
+    craft.rotation = cloneVec( snap.rotation );
     craft.airSpeed = snap.airSpeed;
     craft.verticalSpeed = snap.verticalSpeed;
     craft.capacitor = snap.capacitor;
@@ -55,8 +52,8 @@ export function restoreFlightSnapshot( craft: any, snap: FlightSnapshot ): void 
 
 export function copyFlightPose( craft: any ): FlightPose {
     return {
-        position: copyVec( craft.position ),
-        rotation: copyVec( craft.rotation ),
+        position: cloneVec( craft.position ),
+        rotation: cloneVec( craft.rotation ),
     };
 }
 
@@ -76,8 +73,8 @@ export function reconcileFlightPose(
 
     if ( err <= RECONCILE_EPSILON || err >= RECONCILE_SNAP ) {
         return {
-            position: copyVec( authority.position ),
-            rotation: copyVec( authority.rotation ),
+            position: cloneVec( authority.position ),
+            rotation: cloneVec( authority.rotation ),
         };
     }
 

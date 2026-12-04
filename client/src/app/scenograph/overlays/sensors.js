@@ -10,6 +10,18 @@
  * Internal libs and helpers.
  */
 import l from '@/helpers/l.js';
+import {
+    COLOUR_DEFAULT,
+    STRUCTURE_CONTACT_CLASSES,
+    contactDisplayName,
+    factionColour,
+    factionRelativeTo,
+    formatCombatDistance,
+    getPlayerMesh,
+    getWaterSurfaceY,
+    loadMapIcons,
+    objectIconName,
+} from '@/scenograph/overlays/combat_helpers.js';
 
 /**
  * Vendor libs and base class.
@@ -22,9 +34,6 @@ const GRID_RADIUS = 48;
 const WORLD_SCALE = 0.001;
 const DISTANCE_NUB_METRES = 10000;
 const PLAYER_MARKER_ID = '__player__';
-// Minimap green for all non-hostile contacts; hostility uses the same red everywhere.
-const COLOUR_DEFAULT = 0x00ff00;
-const COLOUR_HOSTILE = 0xff0000;
 const COLOUR_PLAYER = COLOUR_DEFAULT;
 const COLOUR_GRID = 0x5b6fd6;
 const COLOUR_SELECTED = 0xb8c4ff;
@@ -34,25 +43,6 @@ const COLOUR_LON = 0xff3653;
 const COLOUR_LAT = 0x2c8fff;
 const VIEW_FRUSTUM_NEAR = 2.2;
 const VIEW_FRUSTUM_FAR = 28;
-const STRUCTURE_CLASSES = new Set( [
-    'city',
-    'extractors',
-    'hangar',
-    'refinery',
-    'structure',
-] );
-// Same class → icon map as the minimap markers.
-const OBJECT_ICONS = {
-    bot: 'aircraft',
-    cargoShip: 'ship',
-    city: 'structure',
-    extractors: 'structure',
-    hangar: 'structure',
-    missiles: 'aircraft',
-    player: 'aircraft',
-    refinery: 'structure',
-    decoy: 'special',
-};
 
 export default class Sensors {
 
@@ -98,7 +88,7 @@ export default class Sensors {
         this.selectedMesh = null;
         this.blips = {};
         this.markers = {};
-        this.icons = this.loadMapIcons();
+        this.icons = loadMapIcons();
         this._size = new THREE.Vector2();
         this._worldScaleVec = new THREE.Vector3();
         this._pointer = new THREE.Vector2();
@@ -959,10 +949,7 @@ export default class Sensors {
     }
 
     getPlayerMesh() {
-        return l.scenograph.actors
-            && l.scenograph.actors.player
-            && l.scenograph.actors.player.vehicle
-            && l.scenograph.actors.player.vehicle.mesh;
+        return getPlayerMesh();
     }
 
     getScannerTargets() {
@@ -978,7 +965,7 @@ export default class Sensors {
         if ( ! mesh || ! mesh.userData ) {
             return false;
         }
-        return STRUCTURE_CLASSES.has( mesh.userData.objectClass );
+        return STRUCTURE_CONTACT_CLASSES.has( mesh.userData.objectClass );
     }
 
     /**
@@ -994,15 +981,7 @@ export default class Sensors {
     }
 
     getWaterSurfaceY() {
-        const water = l.current_scene
-            && l.current_scene.objects
-            && l.current_scene.objects.ocean
-            && l.current_scene.objects.ocean.water;
-        if ( water && typeof water.position.y === 'number' ) {
-            return water.position.y;
-        }
-        // Flight floor / ocean surface convention in the sim.
-        return 1;
+        return getWaterSurfaceY();
     }
 
     /**
@@ -1020,32 +999,11 @@ export default class Sensors {
     }
 
     /**
-     * Minimap SVG icons (structure square, aircraft chevron, …).
-     */
-    loadMapIcons() {
-        const icons = {};
-        const template = document.querySelector( '#templates #map_icons' );
-        if ( ! template ) {
-            return icons;
-        }
-        const host = document.createElement( 'div' );
-        host.innerHTML = template.innerHTML;
-        const names = [ 'aircraft', 'ship', 'special', 'structure' ];
-        for ( let i = 0; i < names.length; i++ ) {
-            const node = host.querySelector( '.' + names[ i ] );
-            if ( node ) {
-                icons[ names[ i ] ] = node.innerHTML;
-            }
-        }
-        return icons;
-    }
-
-    /**
      * Icon key matching the minimap marker for this contact.
      */
     iconNameForMesh( mesh ) {
         const objectClass = mesh && mesh.userData && mesh.userData.objectClass;
-        return OBJECT_ICONS[ objectClass ] || 'aircraft';
+        return objectIconName( objectClass );
     }
 
     /**
@@ -1287,30 +1245,11 @@ export default class Sensors {
     }
 
     factionLabel( playerObject, targetObject ) {
-        if ( ! targetObject || ! targetObject.hasOwnProperty( 'standing' ) ) {
-            return 'Unknown';
-        }
-
-        if (
-            playerObject
-            && playerObject.hasOwnProperty( 'standing' )
-            && targetObject.standing === playerObject.standing
-        ) {
-            return 'Friendly';
-        }
-
-        if ( targetObject.standing === 0 ) {
-            return 'Neutral';
-        }
-
-        return 'Hostile';
+        return factionRelativeTo( playerObject, targetObject );
     }
 
     blipColour( playerObject, targetObject ) {
-        if ( this.factionLabel( playerObject, targetObject ) === 'Hostile' ) {
-            return COLOUR_HOSTILE;
-        }
-        return COLOUR_DEFAULT;
+        return factionColour( playerObject, targetObject );
     }
 
     /**
@@ -1322,23 +1261,11 @@ export default class Sensors {
     }
 
     formatDistance( meters ) {
-        if ( meters > 1000 ) {
-            return ( Math.round( meters / 10 ) / 100 ) + 'km';
-        }
-        return Math.round( meters ) + 'm';
+        return formatCombatDistance( meters );
     }
 
     displayName( mesh ) {
-        if ( ! mesh ) {
-            return 'Unknown';
-        }
-        if ( mesh.name ) {
-            return mesh.name;
-        }
-        if ( mesh.userData && mesh.userData.objectClass ) {
-            return mesh.userData.objectClass;
-        }
-        return 'Unknown';
+        return contactDisplayName( mesh );
     }
 
     /**

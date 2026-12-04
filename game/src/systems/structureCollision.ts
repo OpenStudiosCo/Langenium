@@ -8,6 +8,7 @@
  */
 
 import { Vec3 } from '../types';
+import { cloneVec } from '../combat/vectors.ts';
 
 export type RayHit = {
     distance: number;
@@ -36,10 +37,6 @@ const EPSILON = 0.001;
 // Nudge past the travelled segment so grazing contacts still register.
 const RAY_SLACK = 8;
 const DEFAULT_HALF_SIZE: Vec3 = { x: 6, y: 3, z: 10 };
-
-function copyVec( source: Vec3 ): Vec3 {
-    return { x: source.x, y: source.y, z: source.z };
-}
 
 export default class StructureCollision {
 
@@ -91,7 +88,7 @@ export default class StructureCollision {
         }
 
         const from = mover.position;
-        const proposed = copyVec( mover.nextPosition );
+        const proposed = cloneVec( mover.nextPosition );
         const halfSize = ( mover.aabb && mover.aabb.halfSize )
             ? mover.aabb.halfSize
             : DEFAULT_HALF_SIZE;

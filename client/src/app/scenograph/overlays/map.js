@@ -10,6 +10,12 @@
  * Internal libs and helpers.
  */
 import l from '@/helpers/l.js';
+import {
+    getPlayerMesh,
+    isHostileLockable as meshIsHostileLockable,
+    loadMapIcons,
+    objectIconName,
+} from '@/scenograph/overlays/combat_helpers.js';
 
 /**
  * Vendor libs and base class.
@@ -66,18 +72,14 @@ export default class Map {
     }
 
     getIconSVGs() {
-        let icons = {};
-        let iconTemplate = document.createElement('div');
-        iconTemplate.innerHTML = document.querySelector('#templates #map_icons').innerHTML;
-
-        icons.aircraft = iconTemplate.querySelector('.aircraft').innerHTML;
-        icons.fov = iconTemplate.querySelector('.fov').innerHTML;
-        icons.view_angle = iconTemplate.querySelector('.view_angle').innerHTML;
-        icons.ship = iconTemplate.querySelector('.ship').innerHTML;
-        icons.special = iconTemplate.querySelector('.special').innerHTML;
-        icons.structure = iconTemplate.querySelector('.structure').innerHTML;
-
-        return icons;
+        return loadMapIcons( [
+            'aircraft',
+            'fov',
+            'view_angle',
+            'ship',
+            'special',
+            'structure',
+        ] );
     }
 
     /**
@@ -95,10 +97,7 @@ export default class Map {
      * Vertical hint threshold: 2× player YUKA bounding radius (fallback 40).
      */
     altitudeHintThreshold() {
-        const player = l.scenograph.actors
-            && l.scenograph.actors.player
-            && l.scenograph.actors.player.vehicle
-            && l.scenograph.actors.player.vehicle.mesh;
+        const player = getPlayerMesh();
         const radius = player
             && player.userData
             && player.userData.actor
@@ -114,29 +113,7 @@ export default class Map {
      * Altitude hints are only for hostile craft the player can lock (not structures).
      */
     isHostileLockable( targetMesh ) {
-        const object = targetMesh
-            && targetMesh.userData
-            && targetMesh.userData.object;
-        if ( ! object || typeof object.hitPoints !== 'number' ) {
-            return false;
-        }
-
-        const playerMesh = l.scenograph.actors
-            && l.scenograph.actors.player
-            && l.scenograph.actors.player.vehicle
-            && l.scenograph.actors.player.vehicle.mesh;
-        const playerObject = playerMesh
-            && playerMesh.userData
-            && playerMesh.userData.object;
-        if (
-            playerObject
-            && object.hasOwnProperty( 'standing' )
-            && object.standing === playerObject.standing
-        ) {
-            return false;
-        }
-
-        return true;
+        return meshIsHostileLockable( targetMesh );
     }
 
     /**
@@ -192,19 +169,7 @@ export default class Map {
             domElement: false,
         };
 
-        // Object icon look up table.
-        const objectIcons = {
-            'bot': 'aircraft',
-            'cargoShip': 'ship',
-            'city': 'structure',
-            'extractors': 'structure',
-            'hangar': 'structure',
-            'missiles': 'aircraft',
-            'player': 'aircraft',
-            'refinery': 'structure',
-        }
-
-        let iconName = objectIcons[ trackedObject.mesh.userData.objectClass ] || 'aircraft';
+        const iconName = objectIconName( trackedObject.mesh.userData.objectClass );
 
         marker.domElement = document.createElement('div');
         marker.domElement.classList.add('marker');

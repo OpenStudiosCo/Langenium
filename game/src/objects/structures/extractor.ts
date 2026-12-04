@@ -12,21 +12,10 @@ class Extractor extends ObjectBase {
 
     constructor( config: any = {} ) {
         super();
-
-        if ( config.position ) {
-            this.position.x = config.position.x;
-            this.position.y = config.position.y;
-            this.position.z = config.position.z;
-        }
-        if ( config.rotation ) {
-            this.rotation.x = config.rotation.x;
-            this.rotation.y = config.rotation.y;
-            this.rotation.z = config.rotation.z;
-        }
+        this.applyConfigPose( config );
         if ( typeof config.size === 'number' ) {
             this.size = config.size;
         }
-
         this.solid = true;
     }
 

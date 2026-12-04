@@ -15,6 +15,8 @@ import l from '@/helpers/l.js';
  */
 import * as THREE from 'three';
 
+// Outdoor solids for flight raycasts (hangar stays on World AABB walking).
+// Sensors contact set also includes hangar — keep those lists aligned when adding types.
 const SOLID_OBJECT_CLASSES = new Set( [
     'city',
     'refinery',

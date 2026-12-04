@@ -18,6 +18,13 @@ import {
     clearHullMeter,
     syncHullMeter,
 } from '@/scenograph/overlays/hull_integrity.js';
+import {
+    contactDisplayName,
+    formatCombatDistance,
+    getPlayerMesh,
+    getPlayerShip,
+    isHostileLockable,
+} from '@/scenograph/overlays/combat_helpers.js';
 import { missilesTargetingCached } from '#/game/src/combat/threats';
 import { drainCombatEvents } from '#/game/src/combat/events';
 import { combatantDisplayName } from '#/game/src/combat/naming';
@@ -394,69 +401,32 @@ export default class HeadsUpDisplay {
     }
 
     getPlayerShip() {
-        if (
-            ! l.scenograph.actors
-            || ! l.scenograph.actors.player
-            || ! l.scenograph.actors.player.vehicle
-            || ! l.scenograph.actors.player.vehicle.mesh
-            || ! l.scenograph.actors.player.vehicle.mesh.userData.object
-        ) {
-            return false;
-        }
-        return l.scenograph.actors.player.vehicle.mesh.userData.object;
+        return getPlayerShip() || false;
     }
 
     getPlayerMesh() {
-        if (
-            ! l.scenograph.actors
-            || ! l.scenograph.actors.player
-            || ! l.scenograph.actors.player.vehicle
-            || ! l.scenograph.actors.player.vehicle.mesh
-        ) {
-            return null;
-        }
-        return l.scenograph.actors.player.vehicle.mesh;
+        return getPlayerMesh();
     }
 
     /**
      * Locked hostiles currently held by the player scanners.
      */
     getLockedHostileTargets() {
-        let playerMesh = this.getPlayerMesh();
-        let playerObject = playerMesh && playerMesh.userData.object;
-        let scanners = playerMesh
+        const playerMesh = this.getPlayerMesh();
+        const scanners = playerMesh
             && playerMesh.userData.actor
             && playerMesh.userData.actor.scanners;
-        let targets = scanners && scanners.targets ? scanners.targets : [];
-        let locked = [];
-        let i = 0;
-        let target = null;
-        let object = null;
+        const targets = scanners && scanners.targets ? scanners.targets : [];
+        const locked = [];
 
-        for ( i = 0; i < targets.length; i++ ) {
-            target = targets[ i ];
-            object = target && target.mesh && target.mesh.userData
-                ? target.mesh.userData.object
-                : null;
-
-            if ( ! target || ! target.locked || ! object ) {
+        for ( let i = 0; i < targets.length; i++ ) {
+            const target = targets[ i ];
+            if ( ! target || ! target.locked || ! target.mesh ) {
                 continue;
             }
-
-            // Only ships with hull integrity belong in the combat strip.
-            if ( typeof object.hitPoints !== 'number' ) {
+            if ( ! isHostileLockable( target.mesh, playerMesh ) ) {
                 continue;
             }
-
-            // Match weapons: only opposing standing counts as a hostile lock.
-            if (
-                playerObject
-                && object.hasOwnProperty( 'standing' )
-                && object.standing === playerObject.standing
-            ) {
-                continue;
-            }
-
             locked.push( target );
         }
 
@@ -464,23 +434,11 @@ export default class HeadsUpDisplay {
     }
 
     formatTargetDistance( meters ) {
-        if ( meters > 1000 ) {
-            return ( Math.round( meters / 10 ) / 100 ) + 'km';
-        }
-        return Math.round( meters ) + 'm';
+        return formatCombatDistance( meters );
     }
 
     targetDisplayName( mesh ) {
-        if ( ! mesh ) {
-            return 'Unknown';
-        }
-        if ( mesh.name ) {
-            return mesh.name;
-        }
-        if ( mesh.userData && mesh.userData.objectClass ) {
-            return mesh.userData.objectClass;
-        }
-        return 'Unknown';
+        return contactDisplayName( mesh );
     }
 
     ensureLockedTargetCard( uuid ) {

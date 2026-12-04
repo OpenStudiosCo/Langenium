@@ -7,6 +7,7 @@
 import * as YUKA from 'yuka';
 
 import BaseActor from './base';
+import { nearestMissileTo } from '../combat/threats.ts';
 
 // Short shuttle along hangar outbound so the bot stays in front of the bay.
 const PATROL_FORWARD_EXTENT = 400;
@@ -219,25 +220,7 @@ export default class Pirate extends BaseActor {
     }
 
     nearestMissile( missiles ) {
-        let best = null;
-        let bestDist = Infinity;
-        for ( let i = 0; i < missiles.length; i++ ) {
-            const missile = missiles[ i ];
-            const pos = ( missile.userData && missile.userData.object && missile.userData.object.position )
-                || missile.position;
-            if ( ! pos ) {
-                continue;
-            }
-            const dx = pos.x - this.mesh.position.x;
-            const dy = pos.y - this.mesh.position.y;
-            const dz = pos.z - this.mesh.position.z;
-            const dist = dx * dx + dy * dy + dz * dz;
-            if ( dist < bestDist ) {
-                bestDist = dist;
-                best = missile;
-            }
-        }
-        return best;
+        return nearestMissileTo( this.mesh, missiles );
     }
 
     /**

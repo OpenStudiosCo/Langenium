@@ -6,6 +6,49 @@ import { distance } from './vectors.ts';
 import type { Vec3 } from './vectors.ts';
 
 /**
+ * Missile mesh position (sim object when present, else mesh.position).
+ */
+export function missilePosition( missile ): Vec3 | null {
+    if ( ! missile ) {
+        return null;
+    }
+    const fromObject = missile.userData
+        && missile.userData.object
+        && missile.userData.object.position;
+    return fromObject || missile.position || null;
+}
+
+/**
+ * Nearest missile mesh to a defender mesh (by Euclidean distance).
+ */
+export function nearestMissileTo( defenderMesh, missiles: any[] = [] ): any | null {
+    if ( ! defenderMesh || ! defenderMesh.position || ! missiles || missiles.length === 0 ) {
+        return null;
+    }
+
+    let best = null;
+    let bestDist = Infinity;
+    const origin = defenderMesh.position;
+
+    for ( let i = 0; i < missiles.length; i++ ) {
+        const missile = missiles[ i ];
+        const pos = missilePosition( missile );
+        if ( ! pos ) {
+            continue;
+        }
+        const dx = pos.x - origin.x;
+        const dy = pos.y - origin.y;
+        const dz = pos.z - origin.z;
+        const dist = dx * dx + dy * dy + dz * dz;
+        if ( dist < bestDist ) {
+            bestDist = dist;
+            best = missile;
+        }
+    }
+    return best;
+}
+
+/**
  * Pure divert eligibility (no mesh graph) — used by countermeasures and tests.
  */
 export function missileEligibleForDivert(

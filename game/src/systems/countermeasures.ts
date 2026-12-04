@@ -18,7 +18,9 @@ import type { Vec3 } from '../combat/vectors.ts';
 import {
     isHostileMissile,
     missileEligibleForDivert,
+    missilePosition,
     missilesTargeting,
+    nearestMissileTo,
 } from '../combat/threats.ts';
 import { emitCombatEvent } from '../combat/events.ts';
 import { combatantDisplayName } from '../combat/naming.ts';
@@ -134,21 +136,11 @@ export default class Countermeasures {
         const inbound = missilesTargeting( this.mesh, activeMissiles );
         let dir = vec3( 0, 0.35, -1 );
 
-        if ( inbound.length > 0 ) {
-            let nearest = inbound[ 0 ];
-            let best = Infinity;
-            for ( let i = 0; i < inbound.length; i++ ) {
-                const missile = inbound[ i ];
-                const pos = ( missile.userData && missile.userData.object && missile.userData.object.position )
-                    || missile.position;
-                const d = distance( pos, this.mesh.position );
-                if ( d < best ) {
-                    best = d;
-                    nearest = missile;
-                }
-            }
-            const mpos = ( nearest.userData && nearest.userData.object && nearest.userData.object.position )
-                || nearest.position;
+        const nearest = inbound.length > 0
+            ? nearestMissileTo( this.mesh, inbound )
+            : null;
+        const mpos = missilePosition( nearest );
+        if ( mpos ) {
             const approach = normalize( vec3(
                 this.mesh.position.x - mpos.x,
                 this.mesh.position.y - mpos.y,

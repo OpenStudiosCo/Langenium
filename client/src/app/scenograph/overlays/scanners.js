@@ -10,6 +10,7 @@
  * Internal libs and helpers.
  */
 import l from '@/helpers/l.js';
+import { getWaterSurfaceY } from '@/scenograph/overlays/combat_helpers.js';
 
 /**
  * Vendor libs and base class.
@@ -28,7 +29,8 @@ export default class Scanners {
         this.item_template = document.getElementById( 'overlays_scanner_target' ).innerHTML;
 
         this.trackedObjects = {};
-
+        this.frustum = new THREE.Frustum();
+        this._frustumMatrix = new THREE.Matrix4();
     }
 
     /**
@@ -63,14 +65,7 @@ export default class Scanners {
      * @note All references within this method should be globally accessible.
      */
     getWaterSurfaceY() {
-        const water = l.current_scene
-            && l.current_scene.objects
-            && l.current_scene.objects.ocean
-            && l.current_scene.objects.ocean.water;
-        if ( water && typeof water.position.y === 'number' ) {
-            return water.position.y;
-        }
-        return 1;
+        return getWaterSurfaceY();
     }
 
     /**
@@ -93,6 +88,13 @@ export default class Scanners {
 
         object.getWorldPosition( out );
         return out;
+    }
+
+    /**
+     * Camera frustum for this animation frame (shared with missile warnings).
+     */
+    getFrameFrustum() {
+        return this.frustum;
     }
 
     getScreenCoordinates ( object, frustum ) {
@@ -159,20 +161,24 @@ export default class Scanners {
      * @note All references within this method should be globally accessible.
     **/
     animate( delta ) {
-        
-        const frustum = new THREE.Frustum()
-        const matrix = new THREE.Matrix4().multiplyMatrices(l.scenograph.cameras.active.projectionMatrix, l.scenograph.cameras.active.matrixWorldInverse)
-        frustum.setFromProjectionMatrix(matrix)        
+        const scanners = l.scenograph.overlays.scanners;
+        scanners._frustumMatrix.multiplyMatrices(
+            l.scenograph.cameras.active.projectionMatrix,
+            l.scenograph.cameras.active.matrixWorldInverse
+        );
+        scanners.frustum.setFromProjectionMatrix( scanners._frustumMatrix );
         l.scenograph.cameras.active.updateProjectionMatrix();
 
+        const frustum = scanners.frustum;
+
         // Use the players scanners to update the overlays.
-        l.scenograph.actors.player.vehicle.mesh.userData.actor.scanners.targets.forEach( target => l.scenograph.overlays.scanners.animateTarget( delta, target, frustum ) );
+        l.scenograph.actors.player.vehicle.mesh.userData.actor.scanners.targets.forEach( target => scanners.animateTarget( delta, target, frustum ) );
 
-        l.scenograph.overlays.scanners.removeOldTargets();
+        scanners.removeOldTargets();
 
-        l.scenograph.overlays.scanners.toggleRespawningTargets();
+        scanners.toggleRespawningTargets();
 
-        l.scenograph.overlays.scanners.syncVisualLockMarker( frustum );
+        scanners.syncVisualLockMarker( frustum );
 
     }
 

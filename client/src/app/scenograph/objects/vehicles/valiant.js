@@ -43,12 +43,8 @@ export default class Valiant {
     // Shared cruise / afterburner trail presentation.
     exhaustPlume;
 
-    // Compatibility aliases mirrored from exhaustPlume for hangar visibility helpers.
+    // Mirrored for player hangar visibility helpers (setVehicleVisible).
     trail;
-
-    cruiseTrail;
-
-    afterburner;
 
     // Twin tilt-rotors (Cylinder / Cylinder001) and their articulation state.
     rotors;
@@ -139,8 +135,6 @@ export default class Valiant {
             thrusterContainer: this.thruster.container,
         } );
         this.trail = this.exhaustPlume.trail;
-        this.cruiseTrail = this.exhaustPlume.cruiseTrail;
-        this.afterburner = this.exhaustPlume.afterburner;
         this.setupRotors();
 
         this.mixer = new THREE.AnimationMixer( this.mesh );

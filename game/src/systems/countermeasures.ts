@@ -41,8 +41,6 @@ export type DeployResult = {
 
 let decoySerial = 0;
 
-export { missileEligibleForDivert };
-
 export default class Countermeasures {
 
     public mesh: any;
@@ -50,8 +48,6 @@ export default class Countermeasures {
     public charges: number;
     public lastDeployAt: number = -Infinity;
     public decoys: DecoyBeacon[] = [];
-    /** Last deploy outcome for HUD / diagnostics. */
-    public lastDeployResult: DeployResult | null = null;
 
     constructor( mesh: any, config: Partial<CountermeasureConfig> = {} ) {
         this.mesh = mesh;
@@ -119,8 +115,6 @@ export default class Countermeasures {
         decoy.simulate( Math.max( deltaHint, 0.05 ) );
 
         const diverted = this.divertNearbyMissiles( decoy, activeMissiles, now );
-        const result = { decoy, diverted };
-        this.lastDeployResult = result;
 
         emitCombatEvent( 'countermeasure_deployed', {
             decoyId: decoy.id,
@@ -129,7 +123,7 @@ export default class Countermeasures {
             ownerName: combatantDisplayName( this.mesh ),
         }, now );
 
-        return result;
+        return { decoy, diverted };
     }
 
     /**
@@ -282,7 +276,6 @@ export default class Countermeasures {
         this.charges = this.config.maxCharges;
         this.lastDeployAt = -Infinity;
         this.decoys = [];
-        this.lastDeployResult = null;
         return abandoned;
     }
 

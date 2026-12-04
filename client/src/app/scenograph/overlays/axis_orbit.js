@@ -365,16 +365,6 @@ export default class AxisOrbit {
         if ( player.flightInputBlocked && player.flightInputBlocked() ) {
             return false;
         }
-        if ( l.ui && l.ui.inventory && l.ui.inventory.blocksInput() ) {
-            return false;
-        }
-        if (
-            l.scenograph.overlays
-            && l.scenograph.overlays.sensors
-            && l.scenograph.overlays.sensors.blocksInput()
-        ) {
-            return false;
-        }
 
         if ( player.mode === 'vehicle' && player.vehicle && player.vehicle.mesh ) {
             return true;

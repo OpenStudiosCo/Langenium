@@ -67,7 +67,6 @@ export default class hangarRoute {
             watch.departing = false;
             watch.promptDismissed = false;
             watch.promptKeyHeld = false;
-            watch.lastShipPos = null;
             watch.lastVehiclePos = {};
             watch.cityMeshes = null;
             watch.cityBoxes = null;
@@ -228,7 +227,6 @@ export default class hangarRoute {
         this.promptKeyHeld = false;
         this.promptOpen = false;
         this.promptMode = null;
-        this.lastShipPos = this.lastShipPos || null;
         this.lastVehiclePos = this.lastVehiclePos || {};
         this.cityRay = this.cityRay || new THREE.Raycaster();
         this.setupLog();
@@ -578,9 +576,6 @@ export default class hangarRoute {
                     player.vehicle.updateMesh();
                 },
             } );
-            // Keep legacy field in sync for any callers still reading it.
-            const pos = player.vehicle.mesh.userData.object.position;
-            this.lastShipPos = { x: pos.x, y: pos.y, z: pos.z };
         }
 
         const ravens = l.scenograph.objects
@@ -796,7 +791,7 @@ export default class hangarRoute {
 
         this.departing = false;
         this.promptDismissed = false;
-        this.lastShipPos = null;
+        this.lastVehiclePos = {};
 
         this.hidePrompt();
         if ( l.ui && l.ui.inventory ) {
@@ -824,7 +819,7 @@ export default class hangarRoute {
         this.departing = false;
         this.promptDismissed = true;
         this.promptKeyHeld = false;
-        this.lastShipPos = null;
+        this.lastVehiclePos = {};
         this.promptMode = 'enter';
         this.setPlayerCameraNear( 2.5 );
         l.scenograph.overlays.activate();

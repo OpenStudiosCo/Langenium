@@ -27,8 +27,6 @@ export default class Pirate extends BaseActor {
 
     pursue;
 
-    targets;
-
     /** Ms after first seeing a threat before defence may act (imperfect reaction). */
     defenceReactionMs: number = 350;
     /** Chance to deploy a decoy when reacting to inbound missiles. */
@@ -70,7 +68,6 @@ export default class Pirate extends BaseActor {
             this.entity.steering.add( this.evadeBreak );
 
             this.pursue = null;
-            this.targets = new Map();
 
             // Mesh may still be at the prototype pose; director.loadObject
             // applies scene config then calls repositionPatrol().

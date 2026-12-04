@@ -699,17 +699,7 @@ export default class Sensors {
         if ( ! mesh || ! mesh.userData ) {
             return false;
         }
-        if ( STRUCTURE_CLASSES.has( mesh.userData.objectClass ) ) {
-            return true;
-        }
-        // Older refinery clones omitted objectClass — recognise via scene config / name.
-        if ( mesh.userData.config && mesh.userData.config.model === 'refinery' ) {
-            return true;
-        }
-        if ( typeof mesh.name === 'string' && /^Refinery/i.test( mesh.name ) ) {
-            return true;
-        }
-        return false;
+        return STRUCTURE_CLASSES.has( mesh.userData.objectClass );
     }
 
     /**
@@ -770,16 +760,6 @@ export default class Sensors {
             if ( ! mesh || seen[ mesh.uuid ] ) {
                 return;
             }
-            // Patch legacy refinery clones so structure ghost rendering kicks in.
-            if (
-                ! mesh.userData.objectClass
-                && (
-                    ( mesh.userData.config && mesh.userData.config.model === 'refinery' )
-                    || ( typeof mesh.name === 'string' && /^Refinery/i.test( mesh.name ) )
-                )
-            ) {
-                mesh.userData.objectClass = 'refinery';
-            }
             seen[ mesh.uuid ] = true;
             contacts.push( mesh );
         };
@@ -794,7 +774,7 @@ export default class Sensors {
             }
         }
 
-        // Refinery registry — covers instances even if scene tagging is incomplete.
+        // Refinery registry — instances may not always sit on the scene root.
         const refineries = l.scenograph.objects
             && l.scenograph.objects.structures
             && l.scenograph.objects.structures.refinery

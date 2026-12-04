@@ -42,11 +42,6 @@ export function drainCombatEvents(): CombatEvent[] {
     return queue.splice( 0, queue.length );
 }
 
-/** Peek without clearing (dev diagnostics). */
-export function peekCombatEvents(): CombatEvent[] {
-    return queue.slice();
-}
-
 export function clearCombatEvents(): void {
     queue.length = 0;
 }

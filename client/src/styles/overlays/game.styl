@@ -1795,10 +1795,34 @@
                 border-bottom: 1px solid rgba(143, 162, 255, 0.28);
             }
 
+            td:nth-child(2),
+            th:nth-child(2) {
+                max-width: 12rem;
+            }
+
             td:nth-child(3),
             th:nth-child(3) {
                 text-align: right;
                 max-width: 5.5rem;
+            }
+
+            .sensors_contact_type {
+                white-space: nowrap;
+            }
+
+            .sensors_type_icon {
+                display: inline-block;
+                width: 0.85rem;
+                height: 0.85rem;
+                vertical-align: -0.12rem;
+                line-height: 0;
+
+                svg {
+                    width: 100%;
+                    height: 100%;
+                    display: block;
+                    overflow: visible;
+                }
             }
 
             tbody tr {

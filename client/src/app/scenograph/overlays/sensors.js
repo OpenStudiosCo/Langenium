@@ -18,14 +18,10 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 const GRID_RADIUS = 48;
-// 10× prior coverage (~1200 → ~12000 world units inside the tactical disc).
+// Same scale for contact positions and structure ghosts (~12000 world units on the disc).
 const WORLD_SCALE = 0.004;
 const BLIP_RADIUS = 0.9;
 const PLAYER_BLIP_RADIUS = 1.15;
-// Soft-capped structure ghost radii on the tactical disc (not identical sizes).
-const STRUCTURE_GHOST_MIN_RADIUS = 2.2;
-const STRUCTURE_GHOST_MID_RADIUS = 4.5;
-const STRUCTURE_GHOST_MAX_RADIUS = 9;
 const DISTANCE_NUB_METRES = 10000;
 const COLOUR_FRIENDLY = 0x5ec8ff;
 const COLOUR_HOSTILE = 0xff6b7a;
@@ -46,13 +42,17 @@ const STRUCTURE_CLASSES = new Set( [
     'refinery',
     'structure',
 ] );
-// Relative bias after soft-capping: city stays largest, wells smallest.
-const STRUCTURE_GHOST_BIAS = {
-    city: 1,
-    hangar: 0.82,
-    refinery: 0.78,
-    extractors: 0.62,
-    structure: 0.75,
+// Same class → icon map as the minimap markers.
+const OBJECT_ICONS = {
+    bot: 'aircraft',
+    cargoShip: 'ship',
+    city: 'structure',
+    extractors: 'structure',
+    hangar: 'structure',
+    missiles: 'aircraft',
+    player: 'aircraft',
+    refinery: 'structure',
+    decoy: 'special',
 };
 
 export default class Sensors {
@@ -98,7 +98,10 @@ export default class Sensors {
         this.selectedUuid = null;
         this.selectedMesh = null;
         this.blips = {};
+        this.icons = this.loadMapIcons();
+        this._iconMaterials = {};
         this._size = new THREE.Vector2();
+        this._worldScaleVec = new THREE.Vector3();
         this._pointer = new THREE.Vector2();
         this._raycaster = new THREE.Raycaster();
         this._offset = new THREE.Vector3();
@@ -999,52 +1002,100 @@ export default class Sensors {
     }
 
     /**
-     * Compress oversized structure ghosts into a readable band while keeping
-     * relative hierarchy (city > hangar/refinery > wells).
+     * Minimap SVG icons (structure square, aircraft chevron, …).
      */
-    softCapGhostRadius( rawRadius, objectClass ) {
-        const bias = STRUCTURE_GHOST_BIAS[ objectClass ] || STRUCTURE_GHOST_BIAS.structure;
-        let radius = rawRadius;
-        if ( radius < STRUCTURE_GHOST_MID_RADIUS ) {
-            radius = Math.max( STRUCTURE_GHOST_MIN_RADIUS, radius );
+    loadMapIcons() {
+        const icons = {};
+        const template = document.querySelector( '#templates #map_icons' );
+        if ( ! template ) {
+            return icons;
         }
-        else {
-            const excess = radius - STRUCTURE_GHOST_MID_RADIUS;
-            const compressed = STRUCTURE_GHOST_MID_RADIUS
-                + ( STRUCTURE_GHOST_MAX_RADIUS - STRUCTURE_GHOST_MID_RADIUS )
-                * ( 1 - Math.exp( -excess / STRUCTURE_GHOST_MID_RADIUS ) );
-            radius = compressed;
+        const host = document.createElement( 'div' );
+        host.innerHTML = template.innerHTML;
+        const names = [ 'aircraft', 'ship', 'special', 'structure' ];
+        for ( let i = 0; i < names.length; i++ ) {
+            const node = host.querySelector( '.' + names[ i ] );
+            if ( node ) {
+                icons[ names[ i ] ] = node.innerHTML;
+            }
         }
-        return Math.max(
-            STRUCTURE_GHOST_MIN_RADIUS,
-            Math.min( STRUCTURE_GHOST_MAX_RADIUS, radius * bias )
-        );
+        return icons;
     }
 
     /**
-     * Root scale multiplier so a structure clone matches the soft-capped radius.
-     * Source world radius R → blip.scale = mesh.scale * (target / R).
+     * Icon key matching the minimap marker for this contact.
+     */
+    iconNameForMesh( mesh ) {
+        const objectClass = mesh && mesh.userData && mesh.userData.objectClass;
+        return OBJECT_ICONS[ objectClass ] || 'aircraft';
+    }
+
+    /**
+     * Shared SpriteMaterial for a minimap icon (white stroke, tinted per faction).
+     */
+    iconMaterial( iconName ) {
+        if ( this._iconMaterials[ iconName ] ) {
+            return this._iconMaterials[ iconName ];
+        }
+        const svg = this.icons[ iconName ];
+        if ( ! svg ) {
+            return null;
+        }
+        const tintable = String( svg ).replace( /stroke:\s*#00FF00/gi, 'stroke:#ffffff' );
+        const url = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent( tintable );
+        const texture = new THREE.TextureLoader().load( url );
+        if ( 'colorSpace' in texture ) {
+            texture.colorSpace = THREE.SRGBColorSpace;
+        }
+        const material = new THREE.SpriteMaterial( {
+            map: texture,
+            transparent: true,
+            depthTest: true,
+            depthWrite: false,
+        } );
+        this._iconMaterials[ iconName ] = material;
+        return material;
+    }
+
+    /**
+     * Billboard marker using the same SVG family as the minimap.
+     */
+    createIconSprite( iconName, colour ) {
+        const base = this.iconMaterial( iconName );
+        if ( ! base ) {
+            return null;
+        }
+        const material = base.clone();
+        material.color.setHex( colour );
+        const sprite = new THREE.Sprite( material );
+        sprite.scale.set( 2.6, 2.6, 1 );
+        sprite.userData.sensorsIconSprite = true;
+        return sprite;
+    }
+
+    /**
+     * Root scale so structure ghosts match contact positions (true WORLD_SCALE).
+     * Compensates when the source mesh inherits parent world scale the clone lacks.
      */
     resolveStructureGhostScale( sourceMesh, blip ) {
         if ( typeof blip.userData.sensorsGhostScale === 'number' ) {
             return blip.userData.sensorsGhostScale;
         }
 
-        sourceMesh.updateWorldMatrix( true, true );
-        this._box.setFromObject( sourceMesh );
-        this._box.getSize( this._boxSize );
-        const worldRadius = 0.5 * Math.max(
-            this._boxSize.x,
-            this._boxSize.y,
-            this._boxSize.z,
-            0.001
-        );
-        const objectClass = sourceMesh.userData && sourceMesh.userData.objectClass;
-        const targetRadius = this.softCapGhostRadius(
-            worldRadius * WORLD_SCALE,
-            objectClass
-        );
-        const ghostScale = targetRadius / worldRadius;
+        sourceMesh.updateWorldMatrix( true, false );
+        sourceMesh.getWorldScale( this._worldScaleVec );
+        const avgWorld = (
+            Math.abs( this._worldScaleVec.x )
+            + Math.abs( this._worldScaleVec.y )
+            + Math.abs( this._worldScaleVec.z )
+        ) / 3 || 1;
+        const avgLocal = (
+            Math.abs( sourceMesh.scale.x )
+            + Math.abs( sourceMesh.scale.y )
+            + Math.abs( sourceMesh.scale.z )
+        ) / 3 || 1;
+
+        const ghostScale = WORLD_SCALE * ( avgWorld / avgLocal );
         blip.userData.sensorsGhostScale = ghostScale;
         return ghostScale;
     }
@@ -1150,7 +1201,7 @@ export default class Sensors {
     }
 
     /**
-     * Coarse contact type for the sensors contacts table.
+     * Coarse contact type label for the sensors contacts table.
      */
     displayType( mesh ) {
         if ( ! mesh || ! mesh.userData ) {
@@ -1189,6 +1240,21 @@ export default class Sensors {
         return objectClass
             ? objectClass.charAt( 0 ).toUpperCase() + objectClass.slice( 1 )
             : 'Unknown';
+    }
+
+    /**
+     * Type cell: minimap icon, double space, then type name (e.g. square + Refinery).
+     */
+    formatTypeCell( mesh ) {
+        const typeName = this.displayType( mesh );
+        const iconName = this.iconNameForMesh( mesh );
+        const iconSvg = this.icons[ iconName ] || '';
+        return '<span class="sensors_type_icon sensors_type_icon-'
+            + this.escapeHtml( iconName )
+            + '" aria-hidden="true">'
+            + iconSvg
+            + '</span>  '
+            + this.escapeHtml( typeName );
     }
 
     applyGhostMaterials( root, colour, opacity ) {
@@ -1234,12 +1300,20 @@ export default class Sensors {
                     colour === COLOUR_SELECTED ? COLOUR_SELECTED : COLOUR_STRUCTURE,
                     colour === COLOUR_SELECTED ? 0.95 : 0.78
                 );
+                if ( blip.userData.iconSprite && blip.userData.iconSprite.material ) {
+                    blip.userData.iconSprite.material.color.setHex(
+                        colour === COLOUR_SELECTED ? COLOUR_SELECTED : COLOUR_STRUCTURE
+                    );
+                }
             }
             else if ( blip.material ) {
                 blip.material.color.setHex( colour );
+                blip.material.opacity = colour === COLOUR_SELECTED ? 1 : 0.92;
             }
             return blip;
         }
+
+        const iconName = this.iconNameForMesh( sourceMesh );
 
         if ( wantsStructure ) {
             blip = sourceMesh.clone( true );
@@ -1261,15 +1335,26 @@ export default class Sensors {
                     removeList[ i ].parent.remove( removeList[ i ] );
                 }
             }
+
+            // Minimap structure square as a fixed-size billboard above the ghost.
+            const iconSprite = this.createIconSprite( iconName, COLOUR_STRUCTURE );
+            if ( iconSprite ) {
+                blip.userData.iconSprite = iconSprite;
+                this.blipRoot.add( iconSprite );
+            }
         }
         else {
-            const geometry = new THREE.SphereGeometry( BLIP_RADIUS, 12, 10 );
-            const material = new THREE.MeshBasicMaterial( {
-                color: colour,
-                transparent: true,
-                opacity: 0.82,
-            } );
-            blip = new THREE.Mesh( geometry, material );
+            // Craft / missiles: same chevron / ship icons as the minimap.
+            blip = this.createIconSprite( iconName, colour );
+            if ( ! blip ) {
+                const geometry = new THREE.SphereGeometry( BLIP_RADIUS, 12, 10 );
+                const material = new THREE.MeshBasicMaterial( {
+                    color: colour,
+                    transparent: true,
+                    opacity: 0.82,
+                } );
+                blip = new THREE.Mesh( geometry, material );
+            }
             blip.userData.sensorsBlip = true;
             blip.userData.isStructureGhost = false;
             blip.userData.targetUuid = uuid;
@@ -1305,6 +1390,13 @@ export default class Sensors {
         const blip = this.blips[ uuid ];
         if ( ! blip ) {
             return;
+        }
+        if ( blip.userData.iconSprite ) {
+            this.blipRoot.remove( blip.userData.iconSprite );
+            if ( blip.userData.iconSprite.material ) {
+                blip.userData.iconSprite.material.dispose();
+            }
+            blip.userData.iconSprite = null;
         }
         this.blipRoot.remove( blip );
         this.disposeObject3D( blip );
@@ -1383,16 +1475,31 @@ export default class Sensors {
             );
 
             if ( blip.userData.isStructureGhost ) {
+                // True map scale — same WORLD_SCALE as positions (no soft-cap distortion).
                 const ghostScale = this.resolveStructureGhostScale( mesh, blip );
                 blip.scale.copy( mesh.scale ).multiplyScalar( ghostScale );
-                if ( selected ) {
-                    blip.scale.multiplyScalar( 1.05 );
+
+                const iconSprite = blip.userData.iconSprite;
+                if ( iconSprite ) {
+                    // Fixed screen-ish marker size; sits above the scaled ghost.
+                    mesh.updateWorldMatrix( true, true );
+                    this._box.setFromObject( mesh );
+                    const topY = ( this._box.max.y - this._playerWorld.y ) * WORLD_SCALE;
+                    iconSprite.position.set(
+                        this._offset.x,
+                        Math.max( this._offset.y, topY ) + 2.2,
+                        this._offset.z
+                    );
+                    const iconSize = selected ? 3.0 : 2.4;
+                    iconSprite.scale.set( iconSize, iconSize, 1 );
+                    iconSprite.visible = true;
                 }
             }
             else {
-                blip.scale.setScalar( selected ? 1.35 : 1 );
+                const iconSize = selected ? 3.2 : 2.6;
+                blip.scale.set( iconSize, iconSize, 1 );
                 if ( blip.material ) {
-                    blip.material.opacity = selected ? 1 : 0.82;
+                    blip.material.opacity = selected ? 1 : 0.92;
                     blip.material.color.setHex( colour );
                 }
             }
@@ -1493,7 +1600,7 @@ export default class Sensors {
             rows.push( {
                 uuid: uuids[ i ],
                 name: this.displayName( mesh ),
-                type: this.displayType( mesh ),
+                typeHtml: this.formatTypeCell( mesh ),
                 distance: typeof blip.userData.worldDistance === 'number'
                     ? blip.userData.worldDistance
                     : 0,
@@ -1518,8 +1625,8 @@ export default class Sensors {
                     + ( row.uuid === this.selectedUuid ? 'true' : 'false' )
                     + '"><td>'
                     + this.escapeHtml( row.name )
-                    + '</td><td>'
-                    + this.escapeHtml( row.type )
+                    + '</td><td class="sensors_contact_type">'
+                    + row.typeHtml
                     + '</td><td data-sensors-contact-distance>'
                     + this.escapeHtml( this.formatDistance( row.distance ) )
                     + '</td></tr>';

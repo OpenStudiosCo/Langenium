@@ -15,7 +15,6 @@ import * as THREE from "three";
  */
 import l from '@/helpers/l.js';
 import ActorPlayer from '#/game/src/actors/player';
-import { wireActorCombatPorts } from '@/scenograph/combat_ports.js';
 
 export default class Player {
 
@@ -183,7 +182,7 @@ export default class Player {
         this.vehicle.mesh.userData.objectClass = 'player';
         this.vehicle.mesh.userData.targetable = false;
         this.vehicle.mesh.userData.actor = new ActorPlayer( this.vehicle.mesh, l.current_scene.scene );
-        wireActorCombatPorts( this.vehicle.mesh.userData.actor );
+        l.scenograph.game.wireActor( this.vehicle.mesh.userData.actor );
         l.scenograph.entityManager.add( this.vehicle.mesh.userData.actor.entity );
         l.current_scene.scene.add(
           this.vehicle.mesh

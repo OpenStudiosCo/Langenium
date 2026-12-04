@@ -26,6 +26,7 @@ import Controls from "@/scenograph/controls.js";
 import Director from "@/scenograph/director.js";
 import Effects from "@/scenograph/effects";
 import Events from "./scenograph/events";
+import Game from "@/scenograph/game.js";
 import Materials from "@/scenograph/materials.js";
 import Objects from "@/scenograph/objects";
 import Overlays from "@/scenograph/overlays.js";
@@ -55,6 +56,12 @@ export default class Scenograph {
     controls;
 
     effects;
+
+    /**
+     * Bridge between scenograph and shared game simulation.
+     * @instance Game
+     */
+    game;
 
     materials;
 
@@ -108,6 +115,11 @@ export default class Scenograph {
          * Events
          */
         this.events = new Events();
+
+        /**
+         * Simulation bridge — wires live client I/O into shared game actors.
+         */
+        this.game = new Game();
 
         /**
          * Custom materials.

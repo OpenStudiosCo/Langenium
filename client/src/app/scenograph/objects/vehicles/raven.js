@@ -11,7 +11,6 @@ import * as THREE from 'three';
 import l from '@/helpers/l.js';
 import { brightenMaterial, proceduralMetalMaterial } from '@/scenograph/materials.js';
 import ExhaustPlume from '@/scenograph/effects/exhaust_plume.js';
-import { wireActorCombatPorts } from '@/scenograph/combat_ports.js';
 import PirateActor from '#/game/src/actors/pirate';
 import RavenObject from '#/game/src/objects/aircraft/raven';
 
@@ -129,7 +128,7 @@ export default class Raven {
         // startPosition is set from scene config when director.loadObject places the mesh.
 
         mesh.userData.actor = new PirateActor( mesh, l.current_scene.scene );
-        wireActorCombatPorts( mesh.userData.actor );
+        l.scenograph.game.wireActor( mesh.userData.actor );
         l.scenograph.entityManager.add( mesh.userData.actor.entity );
 
         // Per-clone exhaust; YUKA steering drives the plume, not airSpeed.

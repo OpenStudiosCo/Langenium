@@ -1,8 +1,8 @@
 #game_log
     position: fixed
     left: 50%
-    // Landscape: rest on the afterburner / inventory systems strip.
-    bottom: @css{ calc(2.85rem + min(2.5dvw, 2.5dvh)) }
+    // Roomy layouts: sit above the desktop capacitor / systems row.
+    bottom: @css{ calc(10.65rem + min(3.5dvw, 3.5dvh)) }
     transform: translateX(-50%)
     z-index: 4
     width: @css{ min(34rem, calc(100vw - 2rem)) }
@@ -14,6 +14,11 @@
 
     &[hidden]
         display: none !important
+
+    // Compact landscape (matches HUD compact breakpoints): rest on the
+    // afterburner / inventory systems strip.
+    @media (orientation: landscape) and (max-height: 520px), (orientation: landscape) and (max-width: 920px)
+        bottom: @css{ calc(2.85rem + min(2.5dvw, 2.5dvh)) }
 
     // Portrait phones: drop the open button into the gap between the inventory
     // side tab and the D-pad so it no longer covers inventory.

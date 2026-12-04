@@ -432,7 +432,7 @@ export default class HeadsUpDisplay {
     }
 
     /**
-     * Combat-strip Lock on → client camera Z-lock (not weapon lock).
+     * Combat-strip Lock on → camera visual lock (not the weapons-system target).
      */
     onLockedTargetClick( event ) {
         const button = event.target.closest( '[data-action="visual-lock"]' );

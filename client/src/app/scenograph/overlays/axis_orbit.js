@@ -672,7 +672,7 @@ export default class AxisOrbit {
     }
 
     /**
-     * Release target appears under Recentre while camera Z-lock is active.
+     * Release target appears under Recentre while camera visual lock is active.
      */
     syncReleaseButton() {
         if ( ! this.releaseButton ) {

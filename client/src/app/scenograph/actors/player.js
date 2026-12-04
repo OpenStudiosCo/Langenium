@@ -46,7 +46,7 @@ export default class Player {
         // True after the player engages OrbitControls until Recentre.
         this.userOrbitActive = false;
 
-        // Client-only camera Z-lock (not scanner / weapon lock).
+        // Client-only camera visual lock (not the weapons-system target).
         this.visualLockTarget = null;
 
         this.countermeasureKeyHeld = false;
@@ -99,8 +99,8 @@ export default class Player {
     }
 
     /**
-     * Drop Z-lock only when the mesh leaves the world — keep tracking through
-     * scanner FOV loss so the camera can keep framing a manoeuvring target.
+     * Drop visual lock only when the mesh leaves the world — keep tracking
+     * through scanner FOV loss so the camera can keep framing a manoeuvre.
      */
     validateVisualLock() {
         const mesh = this.visualLockTarget;
@@ -350,11 +350,11 @@ export default class Player {
 
         if ( this.hasUserOrbitFraming() && axisOrbit ) {
             // OrbitControls owns camera position around the hull pivot.
-            // Z-lock does not fight user orbit until Recentre restores chase framing.
+            // Visual lock does not fight user orbit until Recentre restores chase framing.
             axisOrbit.updatePlayerOrbit();
         }
         else if ( this.visualLockTarget ) {
-            this.updateZLockCamera( cam, ship );
+            this.updateVisualLockCamera( cam, ship );
         }
         else {
             // Lag placement yaw behind the ship so the camera sits outside the turn.
@@ -376,10 +376,10 @@ export default class Player {
     }
 
     /**
-     * Zelda-style Z-lock: sit opposite the target so the ship stays between
-     * camera and contact, dolly back to keep both in frame, look at a blend point.
+     * Visual lock camera: sit opposite the contact so the ship stays between
+     * camera and target, dolly back to keep both in frame, look at a blend point.
      */
-    updateZLockCamera( cam, ship ) {
+    updateVisualLockCamera( cam, ship ) {
         const target = this.visualLockTarget;
         const dx = target.position.x - ship.position.x;
         const dz = target.position.z - ship.position.z;

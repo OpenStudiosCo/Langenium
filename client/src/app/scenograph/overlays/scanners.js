@@ -177,7 +177,7 @@ export default class Scanners {
     }
 
     /**
-     * Screen-space reticle for client camera Z-lock (distinct from weapon lock brackets).
+     * Screen-space reticle for camera visual lock (distinct from weapons-target brackets).
      */
     syncVisualLockMarker( frustum ) {
         const marker = document.querySelector( '#game_overlay #visual_lock_marker' );

@@ -583,8 +583,8 @@ export default class Valiant {
             this._chaseLookAt.copy( this.getOrbitPivot() );
         }
         else if ( visualLockTarget && visualLockTarget.position ) {
-            // Z-lock: put the contact in screen centre; lateral camera offset
-            // keeps the player a consistent off-centre size in the foreground.
+            // Visual lock: put the contact in screen centre; lateral camera
+            // offset keeps the player a consistent off-centre size in the foreground.
             this._chaseLookAt.set(
                 visualLockTarget.position.x,
                 visualLockTarget.position.y + 1.2,
@@ -607,10 +607,10 @@ export default class Valiant {
         const pos = this.getChaseCameraPosition( yaw, pitch, aroundCentre );
         l.scenograph.cameras.player.position.set( pos.x, pos.y, pos.z );
         const player = l.scenograph.actors && l.scenograph.actors.player;
-        const visualLock = ( ! aroundCentre && player && player.visualLockTarget )
+        const visualLockTarget = ( ! aroundCentre && player && player.visualLockTarget )
             ? player.visualLockTarget
             : null;
-        this.aimChaseCamera( aroundCentre, visualLock );
+        this.aimChaseCamera( aroundCentre, visualLockTarget );
         l.scenograph.cameras.player.updateProjectionMatrix();
     }
 

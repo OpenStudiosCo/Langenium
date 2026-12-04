@@ -406,13 +406,14 @@ export default class Sensors {
             : blip.position;
         const ranges = this.getSelectionWorldRanges();
         const playerY = this.playerBlip ? this.playerBlip.position.y : 0;
-        this._groundPoint.set( targetPos.x, 0, targetPos.z );
+        // Foot of the altitude stem on the player's own altitude plane (not sea level).
+        this._groundPoint.set( targetPos.x, playerY, targetPos.z );
         this.clearDistanceNubs();
         let nubIndex = 0;
 
-        // Planar run: chart centre → ground mark under the contact.
-        this._lineStart.set( 0, 0.05, 0 );
-        this._lineEnd.set( targetPos.x, 0.05, targetPos.z );
+        // 1. Planar run on the player's plane: centre → under the contact.
+        this._lineStart.set( 0, playerY, 0 );
+        this._lineEnd.copy( this._groundPoint );
         this.setLineEndpoints( this.selectionGroundGeom, this._lineStart, this._lineEnd );
         nubIndex = this.placeDistanceNubs(
             this._lineStart,
@@ -421,14 +422,18 @@ export default class Sensors {
             nubIndex
         );
 
-        this._labelMid.set( targetPos.x * 0.5, 0.8, targetPos.z * 0.5 );
+        this._labelMid.set(
+            targetPos.x * 0.5,
+            playerY + 0.8,
+            targetPos.z * 0.5
+        );
         this.selectionPlanarLabel.position.copy( this._labelMid );
         this.setDistanceLabelText(
             this.selectionPlanarLabel,
             this.formatDistance( ranges.planar )
         );
 
-        // Elevation stem + direct diagonal when the contact is off the player altitude.
+        // 2. Vertical stem + 3. direct diagonal when the contact is off that plane.
         const elevationDelta = Math.abs( targetPos.y - playerY );
         if ( elevationDelta > 0.15 ) {
             this.selectionVerticalLine.visible = true;
@@ -445,7 +450,7 @@ export default class Sensors {
             );
             this._labelMid.set(
                 targetPos.x,
-                targetPos.y * 0.5,
+                ( playerY + targetPos.y ) * 0.5,
                 targetPos.z
             );
             this.selectionVerticalLabel.position.copy( this._labelMid );

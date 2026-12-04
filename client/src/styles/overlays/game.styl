@@ -1177,22 +1177,48 @@
 
         ^[1].compact ^[1..1]-capacitor {
             position: absolute;
-            // Sit to the right of #map with a small gap (map: left + size).
-            left: calc(@css{ min(2.5dvw, 2.5dvh) } + @css{ max(12.5dvw, 12.5dvh) } + 0.75rem);
+            // Landscape compact: centred at the top; crystal rides beside the bars
+            // so the card stays short. Portrait re-docks under Exit and restacks.
+            left: 50%;
             top: @css{ min(2.5dvw, 2.5dvh) };
-            transform: none;
+            transform: translateX(-50%);
             box-sizing: border-box;
             display: grid;
-            grid-template-rows: 1.12rem auto 1.12rem;
+            grid-template-columns: minmax(0, 1fr) auto;
+            grid-template-rows: auto;
             align-content: center;
-            align-items: stretch;
-            row-gap: 0.16rem;
-            width: 202px;
-            min-height: 88px;
-            padding: 0.4rem 0.8rem 0.25rem;
+            align-items: center;
+            column-gap: 0.55rem;
+            row-gap: 0;
+            // Bars (~202px) + icon + count + side margin.
+            width: 258px;
+            min-height: 0;
+            padding: 0.32rem 0.7rem 0.32rem 0.75rem;
+
+            .low-power-label {
+                // Overlay instead of a reserved top row — reclaim vertical space.
+                position: absolute;
+                left: 0.55rem;
+                right: 0.55rem;
+                top: 0.2rem;
+                z-index: 1;
+                font-size: 0.48rem;
+                letter-spacing: 0.12em;
+            }
+
+            .fuel-rows {
+                gap: 0.18rem;
+                min-width: 0;
+            }
 
             .fuel-badge {
-                gap: 0.25rem;
+                flex-direction: row;
+                align-items: center;
+                justify-content: flex-end;
+                align-self: center;
+                gap: 0.28rem;
+                padding-right: 0.1rem;
+                min-width: 2.6rem;
             }
 
             .crystal-icon {
@@ -1201,17 +1227,9 @@
             }
 
             .crystal-count {
-                font-size: 0.5rem;
+                font-size: 0.55rem;
                 letter-spacing: 0.04em;
-            }
-
-            .low-power-label {
-                font-size: 0.48rem;
-                letter-spacing: 0.12em;
-            }
-
-            .fuel-rows {
-                gap: 0.18rem;
+                min-width: 0.9em;
             }
 
             .fuel-row {
@@ -1390,12 +1408,33 @@
         ^[1].compact.portrait ^[1..1]-capacitor {
             // Dock under session chrome so the gauge clears #map on thin phones.
             // Chrome: top 1.15rem / right 1.4rem; window_action ~60px; gap 0.55rem.
+            // Narrow portrait: restack crystal under the bars.
             left: auto;
             right: 1.4rem;
             top: calc(1.15rem + 60px + 0.55rem);
             transform: none;
+            grid-template-columns: 1fr;
+            grid-template-rows: auto auto;
+            align-items: stretch;
+            column-gap: 0;
+            row-gap: 0.12rem;
             width: 179px;
             min-height: 68px;
+            padding: 0.35rem 0.7rem 0.28rem;
+
+            .low-power-label {
+                position: static;
+                left: auto;
+                right: auto;
+                top: auto;
+            }
+
+            .fuel-badge {
+                justify-content: center;
+                align-self: end;
+                min-width: 0;
+                padding-right: 0;
+            }
         }
 
         // Portrait: systems strip fills the HUD so children can dock to screen edges.
@@ -2181,6 +2220,28 @@
 
             &[hidden] {
                 display: none !important;
+            }
+        }
+    }
+
+    // Landscape compact: tuck Recentre / Release under the map and shrink the
+    // orbit glyph so Release clears the D-pad.
+    &:has(#hud.compact:not(.portrait)) {
+        #axis_orbit {
+            top: calc(@css{ min(2.5dvw, 2.5dvh) } + @css{ max(12.5dvw, 12.5dvh) } + 0.15rem);
+            gap: 0.18rem;
+
+            .axis_orbit_canvas {
+                width: 2.35rem;
+                height: 2.35rem;
+            }
+
+            .axis_orbit_reset,
+            .axis_orbit_release {
+                padding: 0.1rem 0.2rem 0.02rem;
+                font-size: clamp(0.62rem, 0.9vw, 0.75rem);
+                border-width: 10px;
+                border-image-width: 20px;
             }
         }
     }

@@ -285,10 +285,22 @@ export default class HeadsUpDisplay {
             clearBottom = this.portraitMode ? 180 : 140;
         }
 
+        // Right edge matches the capacitor card (same inset from the screen edge).
+        let rightInset = 12;
+        if ( this.capacitorElement ) {
+            const capStyle = window.getComputedStyle( this.capacitorElement );
+            if ( capStyle.display !== 'none' && capStyle.visibility !== 'hidden' ) {
+                const capRect = this.capacitorElement.getBoundingClientRect();
+                if ( capRect.width > 0 ) {
+                    rightInset = Math.max( 0, hudRect.right - capRect.right );
+                }
+            }
+        }
+
         strip.style.top = Math.ceil( clearBottom + 10 ) + 'px';
-        strip.style.left = '50%';
-        strip.style.right = 'auto';
-        strip.style.transform = 'translateX(-50%)';
+        strip.style.left = 'auto';
+        strip.style.right = Math.round( rightInset ) + 'px';
+        strip.style.transform = 'none';
         strip.style.maxWidth = 'min(20rem, calc(100dvw - 1.5rem))';
         strip.style.zIndex = '6';
     }

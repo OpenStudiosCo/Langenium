@@ -21,15 +21,15 @@
                                 th Type
                                 th Distance
                         tbody(data-sensors-contacts-body)
-        //- Selection details sit on the bottom edge so the chart stays clear.
-        aside.sensors_panel(data-sensors-panel hidden)
-            .sensors_panel_row
-                span.sensors_label Name
-                span.sensors_value(data-sensors-name) —
-            .sensors_panel_row
-                span.sensors_label Faction
-                span.sensors_value(data-sensors-faction) —
-            .sensors_panel_row
-                span.sensors_label Distance
-                span.sensors_value(data-sensors-distance) —
-            button.sensors_lock.window_action(type='button' data-action='lock-sensors-target' disabled) Lock
+    //- Outside chrome/sidebar so bottom anchoring is relative to the full sensors viewport.
+    aside.sensors_panel(data-sensors-panel hidden)
+        .sensors_panel_row
+            span.sensors_label Name
+            span.sensors_value(data-sensors-name) —
+        .sensors_panel_row
+            span.sensors_label Faction
+            span.sensors_value(data-sensors-faction) —
+        .sensors_panel_row
+            span.sensors_label Distance
+            span.sensors_value(data-sensors-distance) —
+        button.sensors_lock.window_action(type='button' data-action='lock-sensors-target' disabled) Lock

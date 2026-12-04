@@ -1907,22 +1907,26 @@
             }
         }
 
+        // Target info: card on roomy / landscape viewports, bottom bar on compact / portrait.
         .sensors_panel {
             position: absolute;
-            left: 50%;
+            top: auto;
+            right: auto;
+            left: @css{ min(2.5dvw, 2.5dvh) };
             bottom: @css{ min(2.5dvw, 2.5dvh) };
-            transform: translateX(-50%);
-            z-index: 2;
+            transform: none;
+            z-index: 3;
             display: flex;
-            flex-wrap: wrap;
-            align-items: center;
-            gap: 0.65rem 1.1rem;
-            width: max-content;
-            max-width: min(52rem, calc(100% - 2 * min(2.5dvw, 2.5dvh)));
-            padding: 0.55rem 0.85rem;
+            flex-direction: column;
+            align-items: stretch;
+            gap: 0;
+            width: min(22rem, 42dvw);
+            max-width: calc(100% - 2 * min(2.5dvw, 2.5dvh));
+            margin: 0;
+            padding: 0.85rem 1rem 0.75rem;
             box-sizing: border-box;
             pointer-events: auto;
-            background: rgba(10, 14, 36, 0.82);
+            background: rgba(10, 14, 36, 0.88);
             border: 1px solid rgba(143, 162, 255, 0.35);
             color: #c5ceff;
             font-family: monospace;
@@ -1930,33 +1934,21 @@
             &[hidden] {
                 display: none !important;
             }
-        }
 
-        @media (max-width: 900px), (max-height: 700px) {
-            .sensors_sidebar {
-                width: min(20rem, 78dvw);
+            .sensors_panel_row {
+                display: grid;
+                grid-template-columns: 5.5rem minmax(0, 1fr);
+                gap: 0.45rem;
+                align-items: baseline;
+                margin: 0 0 0.35rem;
+                min-width: 0;
             }
 
-            .sensors_contacts {
-                max-height: min(32dvh, 14rem);
+            .sensors_lock {
+                margin: 0.55rem 0 0;
+                align-self: flex-start;
+                color: #8fa2ff;
             }
-
-            .sensors_panel {
-                left: @css{ min(2.5dvw, 2.5dvh) };
-                right: @css{ min(2.5dvw, 2.5dvh) };
-                width: auto;
-                max-width: none;
-                transform: none;
-            }
-        }
-
-        .sensors_panel_row {
-            display: grid;
-            grid-template-columns: auto minmax(0, 1fr);
-            gap: 0.35rem 0.45rem;
-            align-items: baseline;
-            margin: 0;
-            min-width: 0;
         }
 
         .sensors_label {
@@ -1968,7 +1960,6 @@
 
         .sensors_value {
             min-width: 0;
-            max-width: 11rem;
             overflow: hidden;
             text-overflow: ellipsis;
             white-space: nowrap;
@@ -1977,10 +1968,44 @@
             color: #fff;
         }
 
-        .sensors_lock {
-            margin: 0;
-            margin-left: auto;
-            color: #8fa2ff;
+        @media (max-width: 900px), (max-height: 700px) {
+            .sensors_sidebar {
+                width: min(20rem, 78dvw);
+            }
+
+            .sensors_contacts {
+                max-height: min(32dvh, 14rem);
+            }
+
+            // Portrait / compact: full-width bottom panel.
+            .sensors_panel {
+                left: 1rem;
+                right: 1rem;
+                bottom: 1rem;
+                width: auto;
+                max-width: none;
+                flex-direction: row;
+                flex-wrap: wrap;
+                align-items: center;
+                justify-content: flex-start;
+                gap: 0.55rem 1rem;
+                padding: 0.55rem 0.85rem;
+
+                .sensors_panel_row {
+                    grid-template-columns: auto minmax(0, 1fr);
+                    gap: 0.35rem 0.45rem;
+                    margin: 0;
+                }
+
+                .sensors_value {
+                    max-width: 9rem;
+                }
+
+                .sensors_lock {
+                    margin: 0 0 0 auto;
+                    align-self: center;
+                }
+            }
         }
     }
 

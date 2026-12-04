@@ -67,10 +67,8 @@ export default class hangarRoute {
             watch.departing = false;
             watch.promptDismissed = false;
             watch.promptKeyHeld = false;
-            watch.lastVehiclePos = {};
             watch.cityMeshes = null;
             watch.cityBoxes = null;
-            watch.cityRay = new THREE.Raycaster();
             l.scenograph.hangar = watch;
             watch.setupPrompt();
         }
@@ -227,8 +225,6 @@ export default class hangarRoute {
         this.promptKeyHeld = false;
         this.promptOpen = false;
         this.promptMode = null;
-        this.lastVehiclePos = this.lastVehiclePos || {};
-        this.cityRay = this.cityRay || new THREE.Raycaster();
         this.setupLog();
     }
 
@@ -555,98 +551,6 @@ export default class hangarRoute {
     }
 
     /**
-     * Block player and NPC aircraft from clipping through the city mesh.
-     * Same raycast rule for both — pirates previously had no city collision.
-     */
-    preventCityClip() {
-        const meshes = this.getCityMeshes();
-        if ( meshes.length === 0 ) {
-            return;
-        }
-
-        this.lastVehiclePos = this.lastVehiclePos || {};
-
-        const player = l.scenograph.actors.player;
-        if ( player && player.mode === 'vehicle' && player.vehicle && player.vehicle.mesh ) {
-            this.preventVehicleCityClip( player.vehicle.mesh, {
-                getPosition: () => player.vehicle.mesh.userData.object.position,
-                onBlocked: () => {
-                    player.vehicle.mesh.userData.object.airSpeed = 0;
-                    player.vehicle.mesh.userData.object.verticalSpeed = 0;
-                    player.vehicle.updateMesh();
-                },
-            } );
-        }
-
-        const ravens = l.scenograph.objects
-            && l.scenograph.objects.vehicles
-            && l.scenograph.objects.vehicles.raven
-            && l.scenograph.objects.vehicles.raven.instances;
-        if ( ravens ) {
-            for ( let i = 0; i < ravens.length; i++ ) {
-                this.preventVehicleCityClip( ravens[ i ], {
-                    getPosition: () => ravens[ i ].position,
-                    onBlocked: () => {
-                        const mesh = ravens[ i ];
-                        const actor = mesh.userData && mesh.userData.actor;
-                        const entity = actor && actor.entity;
-                        if ( entity ) {
-                            entity.position.set( mesh.position.x, mesh.position.y, mesh.position.z );
-                            if ( entity.velocity ) {
-                                entity.velocity.set( 0, 0, 0 );
-                            }
-                        }
-                        mesh.updateMatrix();
-                    },
-                } );
-            }
-        }
-    }
-
-    /**
-     * Raycast from last accepted pose to the current one; revert on city hit.
-     */
-    preventVehicleCityClip( mesh, { getPosition, onBlocked } ) {
-        if ( ! mesh || ! mesh.uuid || ! getPosition ) {
-            return;
-        }
-
-        const meshes = this.getCityMeshes();
-        const pos = getPosition();
-        if ( ! pos ) {
-            return;
-        }
-
-        const last = this.lastVehiclePos[ mesh.uuid ];
-        if ( ! last ) {
-            this.lastVehiclePos[ mesh.uuid ] = { x: pos.x, y: pos.y, z: pos.z };
-            return;
-        }
-
-        const origin = new THREE.Vector3( last.x, last.y, last.z );
-        const next = new THREE.Vector3( pos.x, pos.y, pos.z );
-        const travel = next.clone().sub( origin );
-        const distance = travel.length();
-
-        if ( distance > 0.001 ) {
-            this.cityRay.set( origin, travel.normalize() );
-            this.cityRay.far = distance + 8;
-            const hits = this.cityRay.intersectObjects( meshes, true );
-            if ( hits.length > 0 && hits[ 0 ].distance <= distance + 8 ) {
-                pos.x = last.x;
-                pos.y = last.y;
-                pos.z = last.z;
-                if ( typeof onBlocked === 'function' ) {
-                    onBlocked();
-                }
-                return;
-            }
-        }
-
-        this.lastVehiclePos[ mesh.uuid ] = { x: pos.x, y: pos.y, z: pos.z };
-    }
-
-    /**
      * Keep the chase cam just behind the ship so it stays inside the bay.
      */
     followDepartCamera( player ) {
@@ -791,7 +695,6 @@ export default class hangarRoute {
 
         this.departing = false;
         this.promptDismissed = false;
-        this.lastVehiclePos = {};
 
         this.hidePrompt();
         if ( l.ui && l.ui.inventory ) {
@@ -819,7 +722,6 @@ export default class hangarRoute {
         this.departing = false;
         this.promptDismissed = true;
         this.promptKeyHeld = false;
-        this.lastVehiclePos = {};
         this.promptMode = 'enter';
         this.setPlayerCameraNear( 2.5 );
         l.scenograph.overlays.activate();

@@ -20,6 +20,7 @@ import l from '@/helpers/l.js';
  * World Simulation
  */
 import World from '#/game/src/world';
+import { bindWorldStructureRaycast } from '@/scenograph/structure_collision.js';
 
 /**
  * Scene controllers
@@ -442,6 +443,9 @@ export default class Director {
     }
 
     finishSetup() {
+      // Outdoor flight solids: client raycasts meshes, World processes hits.
+      bindWorldStructureRaycast( this.world );
+
       // Add objects to animation queue.
       l.current_scene.animation_queue.push(
         l.scenograph.objects.animate
@@ -454,6 +458,9 @@ export default class Director {
         ) {
           l.current_scene.ready = true;
           clearTimeout( bootWaiter );
+
+          // Meshes may finish after the first bind; refresh the probe once ready.
+          bindWorldStructureRaycast( this.world );
 
           // Start tweens.
           startTweening();

@@ -1597,7 +1597,7 @@
         display: none;
         pointer-events: auto;
         background:
-            radial-gradient(ellipse at 50% 40%, rgba(28, 36, 78, 0.62) 0%, rgba(8, 10, 28, 0.94) 68%, rgba(2, 3, 12, 0.98) 100%);
+            radial-gradient(ellipse at 50% 42%, rgba(22, 28, 58, 0.55) 0%, rgba(6, 8, 20, 0.92) 58%, rgba(0, 0, 0, 0.98) 100%);
 
         &[hidden] {
             display: none !important;
@@ -1607,9 +1607,21 @@
             display: block;
         }
 
+        // Blackish vignette over the canvas, under chrome.
+        &::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            z-index: 1;
+            pointer-events: none;
+            background:
+                radial-gradient(ellipse at 50% 45%, rgba(0, 0, 0, 0) 35%, rgba(0, 0, 0, 0.55) 72%, rgba(0, 0, 0, 0.88) 100%);
+        }
+
         .sensors_canvas {
             position: absolute;
             inset: 0;
+            z-index: 0;
 
             canvas {
                 display: block;
@@ -1655,12 +1667,162 @@
             color: #fff;
         }
 
-        .sensors_panel {
+        // Left stack: collapsible contacts above the selection panel.
+        .sensors_sidebar {
             position: absolute;
+            top: calc(@css{ min(2.5dvw, 2.5dvh) } + 2.85rem);
             left: @css{ min(2.5dvw, 2.5dvh) };
             bottom: @css{ min(2.5dvw, 2.5dvh) };
-            min-width: 14rem;
-            max-width: min(22rem, 42dvw);
+            width: min(22rem, 42dvw);
+            display: flex;
+            flex-direction: column;
+            gap: 0.65rem;
+            min-height: 0;
+            pointer-events: none;
+            box-sizing: border-box;
+        }
+
+        .sensors_contacts {
+            flex: 0 1 auto;
+            display: flex;
+            flex-direction: column;
+            min-height: 0;
+            max-height: min(38dvh, 18rem);
+            pointer-events: auto;
+            background: rgba(10, 14, 36, 0.78);
+            border: 1px solid rgba(143, 162, 255, 0.35);
+            color: #c5ceff;
+            font-family: monospace;
+            box-sizing: border-box;
+
+            &[data-collapsed='true'] {
+                max-height: none;
+                flex: 0 0 auto;
+
+                .sensors_contacts_scroll {
+                    display: none;
+                }
+
+                .sensors_contacts_toggle_chevron {
+                    transform: rotate(-90deg);
+                }
+            }
+        }
+
+        .sensors_contacts_toggle {
+            flex: 0 0 auto;
+            display: flex;
+            align-items: center;
+            gap: 0.45rem;
+            width: 100%;
+            margin: 0;
+            padding: 0.45rem 0.6rem;
+            border: 0;
+            border-bottom: 1px solid rgba(143, 162, 255, 0.22);
+            background: rgba(8, 12, 32, 0.72);
+            color: #9aabff;
+            font: inherit;
+            font-size: 0.62rem;
+            font-weight: 700;
+            letter-spacing: 0.12em;
+            text-transform: uppercase;
+            text-align: left;
+            cursor: pointer;
+            box-sizing: border-box;
+
+            &:hover {
+                color: #fff;
+                background: rgba(143, 162, 255, 0.12);
+            }
+        }
+
+        .sensors_contacts_toggle_label {
+            flex: 1 1 auto;
+        }
+
+        .sensors_contacts_toggle_count {
+            flex: 0 0 auto;
+            color: rgba(232, 238, 255, 0.72);
+            letter-spacing: 0.04em;
+            font-weight: 500;
+            text-transform: none;
+        }
+
+        .sensors_contacts_toggle_chevron {
+            flex: 0 0 auto;
+            width: 0.45rem;
+            height: 0.45rem;
+            border-right: 2px solid currentColor;
+            border-bottom: 2px solid currentColor;
+            transform: rotate(45deg);
+            transition: transform 0.15s ease;
+            margin-bottom: 0.15rem;
+        }
+
+        .sensors_contacts_scroll {
+            flex: 1 1 auto;
+            min-height: 0;
+            overflow: auto;
+            -webkit-overflow-scrolling: touch;
+        }
+
+        .sensors_contacts_table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.72rem;
+            letter-spacing: 0.04em;
+
+            th,
+            td {
+                padding: 0.4rem 0.55rem;
+                text-align: left;
+                white-space: nowrap;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                max-width: 10rem;
+            }
+
+            th {
+                position: sticky;
+                top: 0;
+                z-index: 1;
+                background: rgba(8, 12, 32, 0.96);
+                color: rgba(143, 162, 255, 0.72);
+                font-size: 0.58rem;
+                font-weight: 700;
+                letter-spacing: 0.12em;
+                text-transform: uppercase;
+                border-bottom: 1px solid rgba(143, 162, 255, 0.28);
+            }
+
+            td:nth-child(3),
+            th:nth-child(3) {
+                text-align: right;
+                max-width: 5.5rem;
+            }
+
+            tbody tr {
+                cursor: pointer;
+                border-bottom: 1px solid rgba(143, 162, 255, 0.08);
+
+                &:hover {
+                    background: rgba(143, 162, 255, 0.1);
+                }
+
+                &[data-selected='true'] {
+                    background: rgba(143, 162, 255, 0.22);
+                    color: #fff;
+                }
+
+                td {
+                    color: #e8eeff;
+                }
+            }
+        }
+
+        .sensors_panel {
+            flex: 0 0 auto;
+            width: 100%;
             padding: 0.85rem 1rem 0.75rem;
             box-sizing: border-box;
             pointer-events: auto;
@@ -1671,6 +1833,16 @@
 
             &[hidden] {
                 display: none !important;
+            }
+        }
+
+        @media (max-width: 900px), (max-height: 700px) {
+            .sensors_sidebar {
+                width: min(20rem, 78dvw);
+            }
+
+            .sensors_contacts {
+                max-height: min(32dvh, 14rem);
             }
         }
 

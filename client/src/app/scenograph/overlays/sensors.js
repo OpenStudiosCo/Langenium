@@ -22,6 +22,11 @@ const GRID_RADIUS = 48;
 const WORLD_SCALE = 0.004;
 const BLIP_RADIUS = 0.9;
 const PLAYER_BLIP_RADIUS = 1.15;
+// Soft-capped structure ghost radii on the tactical disc (not identical sizes).
+const STRUCTURE_GHOST_MIN_RADIUS = 2.2;
+const STRUCTURE_GHOST_MID_RADIUS = 4.5;
+const STRUCTURE_GHOST_MAX_RADIUS = 9;
+const DISTANCE_NUB_METRES = 10000;
 const COLOUR_FRIENDLY = 0x5ec8ff;
 const COLOUR_HOSTILE = 0xff6b7a;
 const COLOUR_NEUTRAL = 0x8b9cff;
@@ -30,6 +35,8 @@ const COLOUR_GRID = 0x5b6fd6;
 const COLOUR_SELECTED = 0xb8c4ff;
 const COLOUR_STRUCTURE = 0xffffff;
 const COLOUR_VIEW = 0xa8b8ff;
+const COLOUR_LON = 0xff3653;
+const COLOUR_LAT = 0x2c8fff;
 const VIEW_FRUSTUM_NEAR = 2.2;
 const VIEW_FRUSTUM_FAR = 28;
 const STRUCTURE_CLASSES = new Set( [
@@ -39,6 +46,14 @@ const STRUCTURE_CLASSES = new Set( [
     'refinery',
     'structure',
 ] );
+// Relative bias after soft-capping: city stays largest, wells smallest.
+const STRUCTURE_GHOST_BIAS = {
+    city: 1,
+    hangar: 0.82,
+    refinery: 0.78,
+    extractors: 0.62,
+    structure: 0.75,
+};
 
 export default class Sensors {
 
@@ -65,8 +80,21 @@ export default class Sensors {
         this.lockButton = this.container
             ? this.container.querySelector( '[data-action="lock-sensors-target"]' )
             : null;
+        this.contactsRoot = this.container
+            ? this.container.querySelector( '[data-sensors-contacts]' )
+            : null;
+        this.contactsBody = this.container
+            ? this.container.querySelector( '[data-sensors-contacts-body]' )
+            : null;
+        this.contactsCount = this.container
+            ? this.container.querySelector( '[data-sensors-contacts-count]' )
+            : null;
+        this.contactsToggle = this.container
+            ? this.container.querySelector( '[data-action="toggle-sensors-contacts"]' )
+            : null;
 
         this.open = false;
+        this.contactsCollapsed = false;
         this.selectedUuid = null;
         this.selectedMesh = null;
         this.blips = {};
@@ -79,6 +107,11 @@ export default class Sensors {
         this._lineStart = new THREE.Vector3();
         this._lineEnd = new THREE.Vector3();
         this._guideTarget = new THREE.Vector3();
+        this._worldPos = new THREE.Vector3();
+        this._playerWorld = new THREE.Vector3();
+        this._worldQuat = new THREE.Quaternion();
+        this._box = new THREE.Box3();
+        this._boxSize = new THREE.Vector3();
 
         this.scene = new THREE.Scene();
         this.camera = new THREE.PerspectiveCamera( 50, 1, 0.1, 2000 );
@@ -177,7 +210,77 @@ export default class Sensors {
         this.selectionGuide.add( this.selectionVerticalLabel );
         this.selectionGuide.add( this.selectionDirectLabel );
 
+        this.selectionNubs = new THREE.Group();
+        this.selectionGuide.add( this.selectionNubs );
+        this._nubPool = [];
+
         return this.selectionGuide;
+    }
+
+    /**
+     * Short cross-tick reused along distance guides every 10 km of true range.
+     */
+    createDistanceNub() {
+        const half = 0.55;
+        const geometry = new THREE.BufferGeometry().setFromPoints( [
+            new THREE.Vector3( -half, 0, 0 ),
+            new THREE.Vector3( half, 0, 0 ),
+            new THREE.Vector3( 0, 0, -half ),
+            new THREE.Vector3( 0, 0, half ),
+        ] );
+        const material = new THREE.LineBasicMaterial( {
+            color: COLOUR_SELECTED,
+            transparent: true,
+            opacity: 0.85,
+        } );
+        const nub = new THREE.LineSegments( geometry, material );
+        nub.visible = false;
+        return nub;
+    }
+
+    clearDistanceNubs() {
+        if ( ! this.selectionNubs ) {
+            return;
+        }
+        for ( let i = 0; i < this._nubPool.length; i++ ) {
+            this._nubPool[ i ].visible = false;
+        }
+    }
+
+    /**
+     * Place nubs along a sensors-space segment for every 10 km of world range.
+     */
+    placeDistanceNubs( from, to, worldLength, startPoolIndex ) {
+        if ( ! this.selectionNubs || worldLength < DISTANCE_NUB_METRES ) {
+            return startPoolIndex;
+        }
+
+        const visualLength = from.distanceTo( to );
+        if ( visualLength < 0.05 ) {
+            return startPoolIndex;
+        }
+
+        const nubCount = Math.floor( worldLength / DISTANCE_NUB_METRES );
+        let poolIndex = startPoolIndex;
+
+        for ( let i = 1; i <= nubCount; i++ ) {
+            const worldAlong = i * DISTANCE_NUB_METRES;
+            if ( worldAlong >= worldLength ) {
+                break;
+            }
+            const t = worldAlong / worldLength;
+            if ( ! this._nubPool[ poolIndex ] ) {
+                const nub = this.createDistanceNub();
+                this._nubPool[ poolIndex ] = nub;
+                this.selectionNubs.add( nub );
+            }
+            const nub = this._nubPool[ poolIndex ];
+            nub.position.lerpVectors( from, to, t );
+            nub.visible = true;
+            poolIndex += 1;
+        }
+
+        return poolIndex;
     }
 
     createDistanceLabel() {
@@ -258,12 +361,14 @@ export default class Sensors {
             return { planar: 0, vertical: 0, direct: 0 };
         }
 
+        mesh.getWorldPosition( this._worldPos );
+        playerMesh.getWorldPosition( this._playerWorld );
         const displayY = this.isWellMesh( mesh )
             ? this.getWaterSurfaceY()
-            : mesh.position.y;
-        const dx = mesh.position.x - playerMesh.position.x;
-        const dy = displayY - playerMesh.position.y;
-        const dz = mesh.position.z - playerMesh.position.z;
+            : this._worldPos.y;
+        const dx = this._worldPos.x - this._playerWorld.x;
+        const dy = displayY - this._playerWorld.y;
+        const dz = this._worldPos.z - this._playerWorld.z;
 
         return {
             planar: Math.sqrt( dx * dx + dz * dz ),
@@ -277,6 +382,7 @@ export default class Sensors {
             if ( this.selectionGuide ) {
                 this.selectionGuide.visible = false;
             }
+            this.clearDistanceNubs();
             return;
         }
 
@@ -286,11 +392,19 @@ export default class Sensors {
             : blip.position;
         const ranges = this.getSelectionWorldRanges();
         this._groundPoint.set( targetPos.x, 0, targetPos.z );
+        this.clearDistanceNubs();
+        let nubIndex = 0;
 
         // Planar run: player origin → ground mark under the contact.
         this._lineStart.set( 0, 0.05, 0 );
         this._lineEnd.set( targetPos.x, 0.05, targetPos.z );
         this.setLineEndpoints( this.selectionGroundGeom, this._lineStart, this._lineEnd );
+        nubIndex = this.placeDistanceNubs(
+            this._lineStart,
+            this._lineEnd,
+            ranges.planar,
+            nubIndex
+        );
 
         this._labelMid.set( targetPos.x * 0.5, 0.8, targetPos.z * 0.5 );
         this.selectionPlanarLabel.position.copy( this._labelMid );
@@ -308,6 +422,12 @@ export default class Sensors {
                 this._groundPoint,
                 targetPos
             );
+            nubIndex = this.placeDistanceNubs(
+                this._groundPoint,
+                targetPos,
+                ranges.vertical,
+                nubIndex
+            );
             this._labelMid.set(
                 targetPos.x,
                 targetPos.y * 0.5,
@@ -324,6 +444,12 @@ export default class Sensors {
                 this.selectionDiagonalGeom,
                 this._lineStart,
                 targetPos
+            );
+            this.placeDistanceNubs(
+                this._lineStart,
+                targetPos,
+                ranges.direct,
+                nubIndex
             );
             this.selectionDiagonalLine.visible = true;
             this._labelMid.set(
@@ -347,6 +473,41 @@ export default class Sensors {
         }
 
         this.selectionGuide.visible = true;
+    }
+
+    /**
+     * Compact canvas sprite for ring degrees and LON/LAT axis names.
+     */
+    createGridLabel( text, colour, scaleX = 4.2, scaleY = 1.6 ) {
+        const width = 128;
+        const height = 64;
+        const canvas = document.createElement( 'canvas' );
+        canvas.width = width;
+        canvas.height = height;
+        const context = canvas.getContext( '2d' );
+        context.clearRect( 0, 0, width, height );
+        context.font = '700 28px "Liberation Sans Narrow", "Arial Narrow", sans-serif';
+        context.textAlign = 'center';
+        context.textBaseline = 'middle';
+        context.lineWidth = 5;
+        context.strokeStyle = 'rgba(0, 0, 0, 0.8)';
+        context.strokeText( text, width / 2, height / 2 );
+        context.fillStyle = colour;
+        context.fillText( text, width / 2, height / 2 );
+
+        const texture = new THREE.CanvasTexture( canvas );
+        texture.minFilter = THREE.LinearFilter;
+        texture.magFilter = THREE.LinearFilter;
+        const material = new THREE.SpriteMaterial( {
+            map: texture,
+            transparent: true,
+            depthTest: false,
+            depthWrite: false,
+        } );
+        const sprite = new THREE.Sprite( material );
+        sprite.scale.set( scaleX, scaleY, 1 );
+        sprite.userData.texture = texture;
+        return sprite;
     }
 
     buildGrid() {
@@ -387,46 +548,70 @@ export default class Sensors {
             ) );
         }
 
-        // Radial spokes / tick marks.
+        // Bearing ticks every 15°. 0 = map north (−Z).
+        const labelRadius = GRID_RADIUS * 1.08;
         for ( let i = 0; i < 24; i++ ) {
-            const angle = ( i / 24 ) * Math.PI * 2;
+            const bearingDeg = i * 15;
+            const bearingRad = THREE.MathUtils.degToRad( bearingDeg );
+            const x = Math.sin( bearingRad );
+            const z = -Math.cos( bearingRad );
             const outer = GRID_RADIUS;
-            const inner = ( i % 6 === 0 ) ? GRID_RADIUS * 0.82 : GRID_RADIUS * 0.92;
-            const spoke = new THREE.Line(
+            const inner = ( bearingDeg % 90 === 0 ) ? GRID_RADIUS * 0.82 : GRID_RADIUS * 0.92;
+            group.add( new THREE.Line(
                 new THREE.BufferGeometry().setFromPoints( [
-                    new THREE.Vector3( Math.cos( angle ) * inner, 0, Math.sin( angle ) * inner ),
-                    new THREE.Vector3( Math.cos( angle ) * outer, 0, Math.sin( angle ) * outer ),
+                    new THREE.Vector3( x * inner, 0, z * inner ),
+                    new THREE.Vector3( x * outer, 0, z * outer ),
                 ] ),
                 new THREE.LineBasicMaterial( {
                     color: COLOUR_GRID,
                     transparent: true,
-                    opacity: ( i % 6 === 0 ) ? 0.7 : 0.35,
+                    opacity: ( bearingDeg % 90 === 0 ) ? 0.75 : 0.4,
                 } )
+            ) );
+
+            const label = this.createGridLabel(
+                String( bearingDeg ),
+                '#9aabff',
+                bearingDeg % 90 === 0 ? 4.6 : 3.6,
+                bearingDeg % 90 === 0 ? 1.7 : 1.35
             );
-            group.add( spoke );
+            label.position.set( x * labelRadius, 0.2, z * labelRadius );
+            group.add( label );
         }
 
-        // Centre crosshair.
-        const crossMaterial = new THREE.LineBasicMaterial( {
-            color: COLOUR_GRID,
+        // Full-diameter LON (X) and LAT (Z) axes — matches axis_orbit.
+        const lonMaterial = new THREE.LineBasicMaterial( {
+            color: COLOUR_LON,
             transparent: true,
-            opacity: 0.65,
+            opacity: 0.7,
         } );
-        const crossSize = 3.5;
+        const latMaterial = new THREE.LineBasicMaterial( {
+            color: COLOUR_LAT,
+            transparent: true,
+            opacity: 0.7,
+        } );
         group.add( new THREE.Line(
             new THREE.BufferGeometry().setFromPoints( [
-                new THREE.Vector3( -crossSize, 0, 0 ),
-                new THREE.Vector3( crossSize, 0, 0 ),
+                new THREE.Vector3( -GRID_RADIUS, 0.02, 0 ),
+                new THREE.Vector3( GRID_RADIUS, 0.02, 0 ),
             ] ),
-            crossMaterial
+            lonMaterial
         ) );
         group.add( new THREE.Line(
             new THREE.BufferGeometry().setFromPoints( [
-                new THREE.Vector3( 0, 0, -crossSize ),
-                new THREE.Vector3( 0, 0, crossSize ),
+                new THREE.Vector3( 0, 0.02, -GRID_RADIUS ),
+                new THREE.Vector3( 0, 0.02, GRID_RADIUS ),
             ] ),
-            crossMaterial
+            latMaterial
         ) );
+
+        const lonLabel = this.createGridLabel( 'LON', '#ff3653', 5.2, 2 );
+        lonLabel.position.set( GRID_RADIUS * 0.72, 0.35, 0 );
+        group.add( lonLabel );
+
+        const latLabel = this.createGridLabel( 'LAT', '#2c8fff', 5.2, 2 );
+        latLabel.position.set( 0, 0.35, GRID_RADIUS * 0.72 );
+        group.add( latLabel );
 
         return group;
     }
@@ -597,11 +782,37 @@ export default class Sensors {
             this.syncSize();
         };
 
+        this._onContactsClick = ( event ) => {
+            if ( ! this.open ) {
+                return;
+            }
+            const row = event.target.closest( '[data-sensors-contact]' );
+            if ( ! row || ! row.dataset.uuid ) {
+                return;
+            }
+            event.preventDefault();
+            const blip = this.blips[ row.dataset.uuid ];
+            if ( blip ) {
+                this.selectBlip( blip );
+            }
+        };
+
+        this._onContactsToggle = ( event ) => {
+            event.preventDefault();
+            this.setContactsCollapsed( ! this.contactsCollapsed );
+        };
+
         if ( this.closeButton ) {
             this.closeButton.addEventListener( 'click', this._onClose );
         }
         if ( this.lockButton ) {
             this.lockButton.addEventListener( 'click', this._onLock );
+        }
+        if ( this.contactsToggle ) {
+            this.contactsToggle.addEventListener( 'click', this._onContactsToggle );
+        }
+        if ( this.contactsBody ) {
+            this.contactsBody.addEventListener( 'click', this._onContactsClick );
         }
         if ( this.canvas ) {
             this.canvas.addEventListener( 'pointerdown', this._onPointerDown );
@@ -620,15 +831,62 @@ export default class Sensors {
         this.open = true;
         this.container.hidden = false;
         this.controls.enabled = true;
+        // Compact by default on narrow / short viewports so the map stays readable.
+        this.setContactsCollapsed( this.preferCollapsedContacts() );
         this.syncSize();
-        this.clearSelection();
         this.syncBlips();
+        this.restoreSelectionOnOpen();
         this.controls.update();
         this.renderer.render( this.scene, this.camera );
 
         // Suspend flight OrbitControls while the modal owns the viewport.
         if ( l.scenograph.overlays && l.scenograph.overlays.axis_orbit ) {
             l.scenograph.overlays.axis_orbit.setControlsEnabled( false );
+        }
+    }
+
+    preferCollapsedContacts() {
+        if ( typeof window.matchMedia !== 'function' ) {
+            return false;
+        }
+        return window.matchMedia( '(max-width: 900px), (max-height: 700px)' ).matches;
+    }
+
+    setContactsCollapsed( collapsed ) {
+        this.contactsCollapsed = !! collapsed;
+        if ( this.contactsRoot ) {
+            this.contactsRoot.dataset.collapsed = this.contactsCollapsed ? 'true' : 'false';
+        }
+        if ( this.contactsToggle ) {
+            this.contactsToggle.setAttribute(
+                'aria-expanded',
+                this.contactsCollapsed ? 'false' : 'true'
+            );
+        }
+    }
+
+    /**
+     * Reopen with the visual lock (preferred) or the prior sensors selection.
+     */
+    restoreSelectionOnOpen() {
+        const player = l.scenograph.actors && l.scenograph.actors.player;
+        const lockedMesh = player && player.visualLockTarget
+            ? player.visualLockTarget
+            : null;
+
+        if ( lockedMesh && this.blips[ lockedMesh.uuid ] ) {
+            this.selectBlip( this.blips[ lockedMesh.uuid ] );
+            return;
+        }
+
+        if ( this.selectedUuid && this.blips[ this.selectedUuid ] ) {
+            this.selectBlip( this.blips[ this.selectedUuid ] );
+            return;
+        }
+
+        // Prior selection left the contact set; drop the stale panel state.
+        if ( this.selectedUuid && ! this.blips[ this.selectedUuid ] ) {
+            this.clearSelection();
         }
     }
 
@@ -640,7 +898,7 @@ export default class Sensors {
         if ( this.controls ) {
             this.controls.enabled = false;
         }
-        this.clearSelection();
+        // Keep selectedUuid / selectedMesh so reopen can restore the distance guide.
 
         if (
             l.scenograph
@@ -731,12 +989,64 @@ export default class Sensors {
      */
     getWellDisplayRootY( mesh ) {
         const waterY = this.getWaterSurfaceY();
+        mesh.getWorldPosition( this._worldPos );
         if ( typeof mesh.userData.sensorsWellTopOffset !== 'number' ) {
             mesh.updateWorldMatrix( true, true );
-            const box = new THREE.Box3().setFromObject( mesh );
-            mesh.userData.sensorsWellTopOffset = box.max.y - mesh.position.y;
+            this._box.setFromObject( mesh );
+            mesh.userData.sensorsWellTopOffset = this._box.max.y - this._worldPos.y;
         }
         return waterY - mesh.userData.sensorsWellTopOffset;
+    }
+
+    /**
+     * Compress oversized structure ghosts into a readable band while keeping
+     * relative hierarchy (city > hangar/refinery > wells).
+     */
+    softCapGhostRadius( rawRadius, objectClass ) {
+        const bias = STRUCTURE_GHOST_BIAS[ objectClass ] || STRUCTURE_GHOST_BIAS.structure;
+        let radius = rawRadius;
+        if ( radius < STRUCTURE_GHOST_MID_RADIUS ) {
+            radius = Math.max( STRUCTURE_GHOST_MIN_RADIUS, radius );
+        }
+        else {
+            const excess = radius - STRUCTURE_GHOST_MID_RADIUS;
+            const compressed = STRUCTURE_GHOST_MID_RADIUS
+                + ( STRUCTURE_GHOST_MAX_RADIUS - STRUCTURE_GHOST_MID_RADIUS )
+                * ( 1 - Math.exp( -excess / STRUCTURE_GHOST_MID_RADIUS ) );
+            radius = compressed;
+        }
+        return Math.max(
+            STRUCTURE_GHOST_MIN_RADIUS,
+            Math.min( STRUCTURE_GHOST_MAX_RADIUS, radius * bias )
+        );
+    }
+
+    /**
+     * Root scale multiplier so a structure clone matches the soft-capped radius.
+     * Source world radius R → blip.scale = mesh.scale * (target / R).
+     */
+    resolveStructureGhostScale( sourceMesh, blip ) {
+        if ( typeof blip.userData.sensorsGhostScale === 'number' ) {
+            return blip.userData.sensorsGhostScale;
+        }
+
+        sourceMesh.updateWorldMatrix( true, true );
+        this._box.setFromObject( sourceMesh );
+        this._box.getSize( this._boxSize );
+        const worldRadius = 0.5 * Math.max(
+            this._boxSize.x,
+            this._boxSize.y,
+            this._boxSize.z,
+            0.001
+        );
+        const objectClass = sourceMesh.userData && sourceMesh.userData.objectClass;
+        const targetRadius = this.softCapGhostRadius(
+            worldRadius * WORLD_SCALE,
+            objectClass
+        );
+        const ghostScale = targetRadius / worldRadius;
+        blip.userData.sensorsGhostScale = ghostScale;
+        return ghostScale;
     }
 
     /**
@@ -837,6 +1147,48 @@ export default class Sensors {
             return mesh.userData.objectClass;
         }
         return 'Unknown';
+    }
+
+    /**
+     * Coarse contact type for the sensors contacts table.
+     */
+    displayType( mesh ) {
+        if ( ! mesh || ! mesh.userData ) {
+            return 'Unknown';
+        }
+
+        const objectClass = mesh.userData.objectClass;
+        switch ( objectClass ) {
+            case 'city':
+                return 'City';
+            case 'refinery':
+                return 'Refinery';
+            case 'extractors':
+                return 'Well';
+            case 'hangar':
+                return 'Hangar';
+            case 'structure':
+                return 'Structure';
+            case 'missiles':
+                return 'Missile';
+            case 'decoy':
+                return 'Decoy';
+            case 'bot':
+            case 'player':
+                return 'Aircraft';
+            case 'cargoShip':
+                return 'Ship';
+            default:
+                break;
+        }
+
+        if ( mesh.userData.object && typeof mesh.userData.object.hitPoints === 'number' ) {
+            return 'Aircraft';
+        }
+
+        return objectClass
+            ? objectClass.charAt( 0 ).toUpperCase() + objectClass.slice( 1 )
+            : 'Unknown';
     }
 
     applyGhostMaterials( root, colour, opacity ) {
@@ -979,14 +1331,18 @@ export default class Sensors {
             seen[ uuid ] = true;
 
             const isWell = this.isWellMesh( mesh );
+            mesh.getWorldPosition( this._worldPos );
+            playerMesh.getWorldPosition( this._playerWorld );
+            mesh.getWorldQuaternion( this._worldQuat );
+
             const displayRootY = isWell
                 ? this.getWellDisplayRootY( mesh )
-                : mesh.position.y;
-            const surfaceY = isWell ? this.getWaterSurfaceY() : mesh.position.y;
+                : this._worldPos.y;
+            const surfaceY = isWell ? this.getWaterSurfaceY() : this._worldPos.y;
             this._offset.set(
-                mesh.position.x - playerMesh.position.x,
-                displayRootY - playerMesh.position.y,
-                mesh.position.z - playerMesh.position.z
+                this._worldPos.x - this._playerWorld.x,
+                displayRootY - this._playerWorld.y,
+                this._worldPos.z - this._playerWorld.z
             );
             this._offset.multiplyScalar( WORLD_SCALE );
 
@@ -1009,11 +1365,11 @@ export default class Sensors {
                     : this.blipColour( playerObject, object ) );
             const blip = this.ensureBlip( uuid, mesh, colour );
             blip.position.copy( this._offset );
-            blip.quaternion.copy( mesh.quaternion );
+            blip.quaternion.copy( this._worldQuat );
             blip.userData.mesh = mesh;
             // Surface mark distance for wells (mouth on the water, not the shaft tip).
-            this._lineStart.set( mesh.position.x, surfaceY, mesh.position.z );
-            blip.userData.worldDistance = this._lineStart.distanceTo( playerMesh.position );
+            this._lineStart.set( this._worldPos.x, surfaceY, this._worldPos.z );
+            blip.userData.worldDistance = this._lineStart.distanceTo( this._playerWorld );
             if ( ! blip.userData.guidePosition ) {
                 blip.userData.guidePosition = new THREE.Vector3();
             }
@@ -1021,13 +1377,14 @@ export default class Sensors {
             blip.userData.guidePosition.set(
                 this._offset.x,
                 isWell
-                    ? ( surfaceY - playerMesh.position.y ) * WORLD_SCALE
+                    ? ( surfaceY - this._playerWorld.y ) * WORLD_SCALE
                     : this._offset.y,
                 this._offset.z
             );
 
             if ( blip.userData.isStructureGhost ) {
-                blip.scale.copy( mesh.scale ).multiplyScalar( WORLD_SCALE );
+                const ghostScale = this.resolveStructureGhostScale( mesh, blip );
+                blip.scale.copy( mesh.scale ).multiplyScalar( ghostScale );
                 if ( selected ) {
                     blip.scale.multiplyScalar( 1.05 );
                 }
@@ -1060,6 +1417,87 @@ export default class Sensors {
         else if ( this.selectionGuide ) {
             this.selectionGuide.visible = false;
         }
+
+        this.syncContactsTable();
+    }
+
+    /**
+     * Selectable contact list: Name, Type, Distance (nearest first).
+     */
+    syncContactsTable() {
+        if ( ! this.contactsBody ) {
+            return;
+        }
+
+        const rows = [];
+        const uuids = Object.keys( this.blips );
+        for ( let i = 0; i < uuids.length; i++ ) {
+            const blip = this.blips[ uuids[ i ] ];
+            const mesh = blip && blip.userData && blip.userData.mesh;
+            if ( ! mesh ) {
+                continue;
+            }
+            rows.push( {
+                uuid: uuids[ i ],
+                name: this.displayName( mesh ),
+                type: this.displayType( mesh ),
+                distance: typeof blip.userData.worldDistance === 'number'
+                    ? blip.userData.worldDistance
+                    : 0,
+            } );
+        }
+
+        rows.sort( ( a, b ) => a.distance - b.distance );
+
+        if ( this.contactsCount ) {
+            this.contactsCount.textContent = String( rows.length );
+        }
+
+        const signature = rows.map( ( row ) => row.uuid ).join( '|' );
+        if ( signature !== this._contactsSignature ) {
+            this._contactsSignature = signature;
+            let html = '';
+            for ( let i = 0; i < rows.length; i++ ) {
+                const row = rows[ i ];
+                html += '<tr data-sensors-contact data-uuid="'
+                    + row.uuid
+                    + '" data-selected="'
+                    + ( row.uuid === this.selectedUuid ? 'true' : 'false' )
+                    + '"><td>'
+                    + this.escapeHtml( row.name )
+                    + '</td><td>'
+                    + this.escapeHtml( row.type )
+                    + '</td><td data-sensors-contact-distance>'
+                    + this.escapeHtml( this.formatDistance( row.distance ) )
+                    + '</td></tr>';
+            }
+            this.contactsBody.innerHTML = html;
+            return;
+        }
+
+        const trs = this.contactsBody.querySelectorAll( '[data-sensors-contact]' );
+        for ( let i = 0; i < rows.length && i < trs.length; i++ ) {
+            const tr = trs[ i ];
+            // Order can drift as distances change; rebuild when uuid order shifts.
+            if ( tr.dataset.uuid !== rows[ i ].uuid ) {
+                this._contactsSignature = null;
+                this.syncContactsTable();
+                return;
+            }
+            tr.dataset.selected = rows[ i ].uuid === this.selectedUuid ? 'true' : 'false';
+            const distanceCell = tr.querySelector( '[data-sensors-contact-distance]' );
+            if ( distanceCell ) {
+                distanceCell.textContent = this.formatDistance( rows[ i ].distance );
+            }
+        }
+    }
+
+    escapeHtml( value ) {
+        return String( value == null ? '' : value )
+            .replace( /&/g, '&amp;' )
+            .replace( /</g, '&lt;' )
+            .replace( />/g, '&gt;' )
+            .replace( /"/g, '&quot;' );
     }
 
     pickAt( clientX, clientY ) {
@@ -1138,16 +1576,18 @@ export default class Sensors {
             && this.selectedMesh.userData.object;
         let distance = 0;
         if ( playerMesh ) {
+            this.selectedMesh.getWorldPosition( this._worldPos );
+            playerMesh.getWorldPosition( this._playerWorld );
             if ( this.isWellMesh( this.selectedMesh ) ) {
                 this._lineStart.set(
-                    this.selectedMesh.position.x,
+                    this._worldPos.x,
                     this.getWaterSurfaceY(),
-                    this.selectedMesh.position.z
+                    this._worldPos.z
                 );
-                distance = this._lineStart.distanceTo( playerMesh.position );
+                distance = this._lineStart.distanceTo( this._playerWorld );
             }
             else {
-                distance = this.selectedMesh.position.distanceTo( playerMesh.position );
+                distance = this._worldPos.distanceTo( this._playerWorld );
             }
         }
 
@@ -1191,6 +1631,12 @@ export default class Sensors {
         }
         if ( this.lockButton ) {
             this.lockButton.removeEventListener( 'click', this._onLock );
+        }
+        if ( this.contactsToggle ) {
+            this.contactsToggle.removeEventListener( 'click', this._onContactsToggle );
+        }
+        if ( this.contactsBody ) {
+            this.contactsBody.removeEventListener( 'click', this._onContactsClick );
         }
         if ( this.canvas ) {
             this.canvas.removeEventListener( 'pointerdown', this._onPointerDown );

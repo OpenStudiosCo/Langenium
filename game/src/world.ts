@@ -10,9 +10,13 @@ import Overworld from "./scenes/overworld.yml";
 import ActorPlayer from './actors/player2';
 
 import ObjectHangar from './objects/structures/hangar';
+import ObjectPlatform from './objects/structures/platform';
+import ObjectRefinery from './objects/structures/refinery';
+import ObjectExtractor from './objects/structures/extractor';
 import ObjectPerson from './objects/person';
 
 import CrystalField from './systems/crystalField';
+import StructureCollision, { StructureRaycast } from './systems/structureCollision';
 
 interface WorldConfig {
     actors: Record<string, any>;
@@ -35,6 +39,11 @@ export default class World {
      * Overworld crystal field system — seeds, streams and harvests floating crystals.
      */
     public crystalField: CrystalField;
+
+    /**
+     * Outdoor flight collision — mesh raycasts registered by the client.
+     */
+    public structureCollision: StructureCollision;
 
     private accumulator = 0;
     private running = false;
@@ -65,6 +74,7 @@ export default class World {
         };
 
         this.crystalField = new CrystalField();
+        this.structureCollision = new StructureCollision();
 
         this.lastUpdateTime = performance.now();
         this.fixedDelta = 16; // ~60 FPS for logic
@@ -73,6 +83,15 @@ export default class World {
         this.load();
         this.start();
 
+    }
+
+    /**
+     * Client registers Three.js mesh raycasting for outdoor structures.
+     */
+    setStructureRaycast( raycast: StructureRaycast | null ) {
+        if ( this.structureCollision ) {
+            this.structureCollision.setRaycast( raycast );
+        }
     }
 
     load() {
@@ -141,6 +160,15 @@ export default class World {
         }
         else if (config.model == 'hangar') {
             return new ObjectHangar(config);
+        }
+        else if (config.model == 'platform') {
+            return new ObjectPlatform(config);
+        }
+        else if (config.model == 'refinery') {
+            return new ObjectRefinery(config);
+        }
+        else if (config.model == 'extractor') {
+            return new ObjectExtractor(config);
         }
         else {
             return false;
@@ -317,6 +345,39 @@ export default class World {
             actorInstance.object.commitNextPosition();
         }
 
+    }
+
+    /**
+     * Aircraft flight: propose via nextPosition; StructureCollision raycasts
+     * outdoor meshes and commits only when the segment is clear.
+     */
+    checkStructureCollisions( mover: any ) {
+        if ( ! mover || ! this.structureCollision ) {
+            if ( mover && typeof mover.commitNextPosition === 'function' ) {
+                mover.commitNextPosition();
+            }
+            return true;
+        }
+
+        // No probe yet (client still loading) — allow movement rather than freeze.
+        if ( ! this.structureCollision.hasRaycast() ) {
+            if ( typeof mover.commitNextPosition === 'function' ) {
+                mover.commitNextPosition();
+            }
+            return true;
+        }
+
+        return this.structureCollision.resolveMove( mover );
+    }
+
+    /**
+     * NPC segment test against the same outdoor mesh raycast probe.
+     */
+    segmentHitsStructure( from: { x: number; y: number; z: number }, to: { x: number; y: number; z: number } ) {
+        if ( ! this.structureCollision || ! this.structureCollision.hasRaycast() ) {
+            return false;
+        }
+        return this.structureCollision.segmentBlocked( from, to );
     }
 
     // Checks if actor Bounding Box is within the component Bounding Box.

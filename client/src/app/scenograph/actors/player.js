@@ -435,6 +435,16 @@ export default class Player {
 
         let [ rY, tY, tZ ] = this.vehicle.mesh.userData.object.move( delta );
 
+        // World owns structure solids; commit the proposed pose when clear.
+        const world = l.current_scene && l.current_scene.world;
+        const ship = this.vehicle.mesh.userData.object;
+        if ( world && typeof world.checkStructureCollisions === 'function' ) {
+            world.checkStructureCollisions( ship );
+        }
+        else if ( typeof ship.commitNextPosition === 'function' ) {
+            ship.commitNextPosition();
+        }
+
         this.vehicle.updateMesh( delta );
 
         this.updateCamera( rY, tY, tZ );

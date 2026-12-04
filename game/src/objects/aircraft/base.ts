@@ -10,6 +10,7 @@ import Inventory from '../../items/inventory';
 import { drainIntoCapacitor, totalCharge } from '../../items/langeniumCrystal';
 import { emitCombatEvent } from '../../combat/events';
 import { combatantDisplayName } from '../../combat/naming';
+import { AABB, Vec3 } from '../../types';
 
 export default class BaseAircraft {
     public mesh;
@@ -42,9 +43,12 @@ export default class BaseAircraft {
     public heading:         number                              = 0;
     public altitude:        number                              = 0;
     public horizon:         [number, number]                    = [0, 0];
-    public position:        { x: number; y: number; z: number } = { x: 0, y: 8.5, z: 0 };
-    public startPosition:   { x: number; y: number; z: number } = { x: 0, y: 8.5, z: 0 };
-    public rotation:        { x: number; y: number; z: number } = { x: 0, y: 0, z: 0 };
+    public position:        Vec3 = { x: 0, y: 8.5, z: 0 };
+    public nextPosition:    Vec3 = { x: 0, y: 8.5, z: 0 };
+    public startPosition:   Vec3 = { x: 0, y: 8.5, z: 0 };
+    public rotation:        Vec3 = { x: 0, y: 0, z: 0 };
+    // Hull proxy for World structure collision (metres).
+    public aabb:            AABB = { halfSize: { x: 6, y: 3, z: 10 } };
 
     public controls: {
         changing: boolean,
@@ -541,18 +545,63 @@ export default class BaseAircraft {
             }
         }
 
+        // Propose the next pose; World commits after structure obstacle checks.
+        this.nextPosition = {
+            x: this.position.x,
+            y: this.position.y,
+            z: this.position.z,
+        };
+
         // "1" is the floor limit as it's the ocean surface and the camera clips through the water any lower.
-        if (this.position.y + tY >= 1 ) {
-            this.position.y += tY;
+        if ( this.nextPosition.y + tY >= 1 ) {
+            this.nextPosition.y += tY;
         } else {
             this.verticalSpeed = 0;
         }
 
-        this.position.x += xDiff;
-        this.position.z += zDiff;
+        this.nextPosition.x += xDiff;
+        this.nextPosition.z += zDiff;
 
         return [ rY, tY, tZ ];
 
+    }
+
+    public getAABB() {
+        return {
+            min: {
+                x: this.position.x - this.aabb.halfSize.x,
+                y: this.position.y - this.aabb.halfSize.y,
+                z: this.position.z - this.aabb.halfSize.z,
+            },
+            max: {
+                x: this.position.x + this.aabb.halfSize.x,
+                y: this.position.y + this.aabb.halfSize.y,
+                z: this.position.z + this.aabb.halfSize.z,
+            },
+        };
+    }
+
+    public getAABBNext() {
+        return {
+            min: {
+                x: this.nextPosition.x - this.aabb.halfSize.x,
+                y: this.nextPosition.y - this.aabb.halfSize.y,
+                z: this.nextPosition.z - this.aabb.halfSize.z,
+            },
+            max: {
+                x: this.nextPosition.x + this.aabb.halfSize.x,
+                y: this.nextPosition.y + this.aabb.halfSize.y,
+                z: this.nextPosition.z + this.aabb.halfSize.z,
+            },
+        };
+    }
+
+    public commitNextPosition() {
+        this.position = {
+            x: this.nextPosition.x,
+            y: this.nextPosition.y,
+            z: this.nextPosition.z,
+        };
     }
 
 }

@@ -5,14 +5,28 @@
         header.sensors_header
             h2.sensors_title Sensors
             button.sensors_close.window_action(type='button' data-action='close-sensors' aria-label='Close sensors') Close
-        aside.sensors_panel(data-sensors-panel hidden)
-            .sensors_panel_row
-                span.sensors_label Name
-                span.sensors_value(data-sensors-name) —
-            .sensors_panel_row
-                span.sensors_label Faction
-                span.sensors_value(data-sensors-faction) —
-            .sensors_panel_row
-                span.sensors_label Distance
-                span.sensors_value(data-sensors-distance) —
-            button.sensors_lock.window_action(type='button' data-action='lock-sensors-target' disabled) Lock
+        .sensors_sidebar(data-sensors-sidebar)
+            aside.sensors_contacts(data-sensors-contacts)
+                button.sensors_contacts_toggle(type='button' data-action='toggle-sensors-contacts' aria-expanded='true')
+                    span.sensors_contacts_toggle_label Contacts
+                    span.sensors_contacts_toggle_count(data-sensors-contacts-count)
+                    span.sensors_contacts_toggle_chevron(aria-hidden='true')
+                .sensors_contacts_scroll(data-sensors-contacts-scroll)
+                    table.sensors_contacts_table(data-sensors-contacts-table)
+                        thead
+                            tr
+                                th Name
+                                th Type
+                                th Distance
+                        tbody(data-sensors-contacts-body)
+            aside.sensors_panel(data-sensors-panel hidden)
+                .sensors_panel_row
+                    span.sensors_label Name
+                    span.sensors_value(data-sensors-name) —
+                .sensors_panel_row
+                    span.sensors_label Faction
+                    span.sensors_value(data-sensors-faction) —
+                .sensors_panel_row
+                    span.sensors_label Distance
+                    span.sensors_value(data-sensors-distance) —
+                button.sensors_lock.window_action(type='button' data-action='lock-sensors-target' disabled) Lock

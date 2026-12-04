@@ -154,6 +154,60 @@ export default class Scenograph {
         this.entityManager = new YUKA.EntityManager();
         this.time = new YUKA.Time();
 
+        // Last accepted NPC poses for World structure collision.
+        this._npcLastPos = {};
+
+    }
+
+    /**
+     * After YUKA moves NPC craft, reject poses that hit outdoor structure meshes.
+     * Hit tests go through World.structureCollision (same raycast probe as the player).
+     */
+    preventNpcStructureClip() {
+        const world = l.current_scene && l.current_scene.world;
+        if ( ! world || typeof world.segmentHitsStructure !== 'function' ) {
+            return;
+        }
+
+        const ravens = this.objects
+            && this.objects.vehicles
+            && this.objects.vehicles.raven
+            && this.objects.vehicles.raven.instances;
+        if ( ! ravens ) {
+            return;
+        }
+
+        for ( let i = 0; i < ravens.length; i++ ) {
+            const mesh = ravens[ i ];
+            if ( ! mesh || ! mesh.uuid ) {
+                continue;
+            }
+
+            const pos = mesh.position;
+            const last = this._npcLastPos[ mesh.uuid ];
+            if ( ! last ) {
+                this._npcLastPos[ mesh.uuid ] = { x: pos.x, y: pos.y, z: pos.z };
+                continue;
+            }
+
+            if ( world.segmentHitsStructure( last, pos ) ) {
+                pos.x = last.x;
+                pos.y = last.y;
+                pos.z = last.z;
+                const actor = mesh.userData && mesh.userData.actor;
+                const entity = actor && actor.entity;
+                if ( entity ) {
+                    entity.position.set( pos.x, pos.y, pos.z );
+                    if ( entity.velocity ) {
+                        entity.velocity.set( 0, 0, 0 );
+                    }
+                }
+                mesh.updateMatrix();
+                continue;
+            }
+
+            this._npcLastPos[ mesh.uuid ] = { x: pos.x, y: pos.y, z: pos.z };
+        }
     }
 
 
@@ -250,11 +304,9 @@ export default class Scenograph {
 
             l.scenograph.entityManager.update( delta );
 
-            // NPC aircraft are moved by YUKA after the animation queue; re-run city
-            // clipping so pirates cannot enter geometry the player is blocked from.
-            if ( l.scenograph.hangar && typeof l.scenograph.hangar.preventCityClip === 'function' ) {
-                l.scenograph.hangar.preventCityClip();
-            }
+            // NPC aircraft are moved by YUKA after the animation queue; resolve
+            // against World structure solids (same volumes as the player).
+            l.scenograph.preventNpcStructureClip();
 
             updateTriggers( currentTime );
 

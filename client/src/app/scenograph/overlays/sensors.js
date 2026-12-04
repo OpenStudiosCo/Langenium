@@ -211,12 +211,10 @@ export default class Sensors {
         this.selectionDiagonalLine.material.opacity = 0.7;
         this.selectionGuide.add( this.selectionDiagonalLine );
 
-        this.selectionPlanarLabel = this.createDistanceLabel();
-        this.selectionVerticalLabel = this.createDistanceLabel();
-        this.selectionDirectLabel = this.createDistanceLabel();
-        this.selectionGuide.add( this.selectionPlanarLabel );
-        this.selectionGuide.add( this.selectionVerticalLabel );
-        this.selectionGuide.add( this.selectionDirectLabel );
+        // Fixed-size DOM text; projected each frame like contact markers.
+        this.selectionPlanarLabel = this.createDistanceLabel( 'planar' );
+        this.selectionVerticalLabel = this.createDistanceLabel( 'vertical' );
+        this.selectionDirectLabel = this.createDistanceLabel( 'direct' );
 
         this.selectionNubs = new THREE.Group();
         this.selectionGuide.add( this.selectionNubs );
@@ -291,70 +289,51 @@ export default class Sensors {
         return poolIndex;
     }
 
-    createDistanceLabel() {
-        const width = 256;
-        const height = 64;
-        const canvas = document.createElement( 'canvas' );
-        canvas.width = width;
-        canvas.height = height;
-        const texture = new THREE.CanvasTexture( canvas );
-        texture.minFilter = THREE.LinearFilter;
-        texture.magFilter = THREE.LinearFilter;
-
-        const material = new THREE.SpriteMaterial( {
-            map: texture,
-            transparent: true,
-            depthTest: false,
-        } );
-        const sprite = new THREE.Sprite( material );
-        sprite.scale.set( 10, 2.5, 1 );
-        sprite.userData.canvas = canvas;
-        sprite.userData.texture = texture;
-        sprite.visible = false;
-        return sprite;
+    /**
+     * Crisp screen-space distance badge tracked to a chart-space point.
+     */
+    createDistanceLabel( kind ) {
+        const element = document.createElement( 'span' );
+        element.className = 'sensors_distance_label';
+        element.dataset.sensorsDistanceLabel = kind;
+        element.setAttribute( 'aria-hidden', 'true' );
+        element.hidden = true;
+        if ( this.markerRoot ) {
+            this.markerRoot.appendChild( element );
+        }
+        return {
+            element,
+            chartPosition: new THREE.Vector3(),
+            text: '',
+            active: false,
+        };
     }
 
-    setDistanceLabelText( sprite, text ) {
-        if ( ! sprite ) {
+    setDistanceLabelText( label, text ) {
+        if ( ! label ) {
             return;
         }
 
-        if ( sprite.userData.labelText === text ) {
-            sprite.visible = true;
+        label.active = true;
+        if ( label.text === text ) {
             return;
         }
-        sprite.userData.labelText = text;
+        label.text = text;
+        label.element.textContent = text;
+    }
 
-        const canvas = sprite.userData.canvas;
-        const texture = sprite.userData.texture;
-        const context = canvas.getContext( '2d' );
-        context.clearRect( 0, 0, canvas.width, canvas.height );
-        context.font = '700 28px "Liberation Sans Narrow", "Arial Narrow", sans-serif';
-        context.textAlign = 'center';
-        context.textBaseline = 'middle';
-        context.fillStyle = 'rgba(8, 12, 36, 0.72)';
-        const metrics = context.measureText( text );
-        const padX = 16;
-        const boxW = Math.min( canvas.width - 8, metrics.width + padX * 2 );
-        const boxH = 36;
-        context.fillRect(
-            ( canvas.width - boxW ) / 2,
-            ( canvas.height - boxH ) / 2,
-            boxW,
-            boxH
-        );
-        context.strokeStyle = 'rgba(184, 196, 255, 0.85)';
-        context.lineWidth = 2;
-        context.strokeRect(
-            ( canvas.width - boxW ) / 2,
-            ( canvas.height - boxH ) / 2,
-            boxW,
-            boxH
-        );
-        context.fillStyle = '#e8eeff';
-        context.fillText( text, canvas.width / 2, canvas.height / 2 );
-        texture.needsUpdate = true;
-        sprite.visible = true;
+    hideDistanceLabel( label ) {
+        if ( ! label ) {
+            return;
+        }
+        label.active = false;
+        label.element.hidden = true;
+    }
+
+    hideDistanceLabels() {
+        this.hideDistanceLabel( this.selectionPlanarLabel );
+        this.hideDistanceLabel( this.selectionVerticalLabel );
+        this.hideDistanceLabel( this.selectionDirectLabel );
     }
 
     setLineEndpoints( geometry, a, b ) {
@@ -397,6 +376,7 @@ export default class Sensors {
                 this.selectionGuide.visible = false;
             }
             this.clearDistanceNubs();
+            this.hideDistanceLabels();
             return;
         }
 
@@ -427,7 +407,7 @@ export default class Sensors {
             playerY + 0.8,
             targetPos.z * 0.5
         );
-        this.selectionPlanarLabel.position.copy( this._labelMid );
+        this.selectionPlanarLabel.chartPosition.copy( this._labelMid );
         this.setDistanceLabelText(
             this.selectionPlanarLabel,
             this.formatDistance( ranges.planar )
@@ -453,7 +433,7 @@ export default class Sensors {
                 ( playerY + targetPos.y ) * 0.5,
                 targetPos.z
             );
-            this.selectionVerticalLabel.position.copy( this._labelMid );
+            this.selectionVerticalLabel.chartPosition.copy( this._labelMid );
             this.setDistanceLabelText(
                 this.selectionVerticalLabel,
                 this.formatDistance( ranges.vertical )
@@ -479,7 +459,7 @@ export default class Sensors {
             );
             // Nudge the direct label off the diagonal slightly so it stays readable.
             this._labelMid.y += 1.2;
-            this.selectionDirectLabel.position.copy( this._labelMid );
+            this.selectionDirectLabel.chartPosition.copy( this._labelMid );
             this.setDistanceLabelText(
                 this.selectionDirectLabel,
                 this.formatDistance( ranges.direct )
@@ -488,8 +468,8 @@ export default class Sensors {
         else {
             this.selectionVerticalLine.visible = false;
             this.selectionDiagonalLine.visible = false;
-            this.selectionVerticalLabel.visible = false;
-            this.selectionDirectLabel.visible = false;
+            this.hideDistanceLabel( this.selectionVerticalLabel );
+            this.hideDistanceLabel( this.selectionDirectLabel );
         }
 
         this.selectionGuide.visible = true;
@@ -1145,6 +1125,38 @@ export default class Sensors {
     }
 
     /**
+     * Project a chart-space point onto the markers layer.
+     * Returns false when the point is behind the camera or off-clip.
+     */
+    projectToMarkerLayer( chartPosition, element ) {
+        if ( ! element || ! this.canvasHost ) {
+            return false;
+        }
+
+        const width = this.canvasHost.clientWidth || 1;
+        const height = this.canvasHost.clientHeight || 1;
+        this._projected.copy( chartPosition ).project( this.camera );
+
+        // Behind the camera / outside the clip volume.
+        if (
+            this._projected.z < -1
+            || this._projected.z > 1
+            || ! Number.isFinite( this._projected.x )
+            || ! Number.isFinite( this._projected.y )
+        ) {
+            element.hidden = true;
+            return false;
+        }
+
+        const x = ( this._projected.x * 0.5 + 0.5 ) * width;
+        const y = ( -this._projected.y * 0.5 + 0.5 ) * height;
+        element.hidden = false;
+        element.style.left = x.toFixed( 1 ) + 'px';
+        element.style.top = y.toFixed( 1 ) + 'px';
+        return true;
+    }
+
+    /**
      * Project chart-space points to the markers layer (fixed screen size).
      */
     syncDomMarkers() {
@@ -1152,30 +1164,33 @@ export default class Sensors {
             return;
         }
 
-        const width = this.canvasHost.clientWidth || 1;
-        const height = this.canvasHost.clientHeight || 1;
         const ids = Object.keys( this.markers );
-
         for ( let i = 0; i < ids.length; i++ ) {
             const marker = this.markers[ ids[ i ] ];
-            this._projected.copy( marker.chartPosition ).project( this.camera );
+            this.projectToMarkerLayer( marker.chartPosition, marker.element );
+        }
 
-            // Behind the camera / outside the clip volume.
-            if (
-                this._projected.z < -1
-                || this._projected.z > 1
-                || ! Number.isFinite( this._projected.x )
-                || ! Number.isFinite( this._projected.y )
-            ) {
-                marker.element.hidden = true;
+        this.syncDistanceLabels();
+    }
+
+    /**
+     * Keep active distance badges glued to their guide midpoints.
+     */
+    syncDistanceLabels() {
+        const labels = [
+            this.selectionPlanarLabel,
+            this.selectionVerticalLabel,
+            this.selectionDirectLabel,
+        ];
+        for ( let i = 0; i < labels.length; i++ ) {
+            const label = labels[ i ];
+            if ( ! label || ! label.active ) {
+                if ( label ) {
+                    label.element.hidden = true;
+                }
                 continue;
             }
-
-            const x = ( this._projected.x * 0.5 + 0.5 ) * width;
-            const y = ( -this._projected.y * 0.5 + 0.5 ) * height;
-            marker.element.hidden = false;
-            marker.element.style.left = x.toFixed( 1 ) + 'px';
-            marker.element.style.top = y.toFixed( 1 ) + 'px';
+            this.projectToMarkerLayer( label.chartPosition, label.element );
         }
     }
 
@@ -1648,6 +1663,8 @@ export default class Sensors {
         }
         else if ( this.selectionGuide ) {
             this.selectionGuide.visible = false;
+            this.clearDistanceNubs();
+            this.hideDistanceLabels();
         }
 
         this.syncDomMarkers();
@@ -1861,6 +1878,8 @@ export default class Sensors {
         if ( this.selectionGuide ) {
             this.selectionGuide.visible = false;
         }
+        this.clearDistanceNubs();
+        this.hideDistanceLabels();
         if ( this.panel ) {
             this.panel.hidden = true;
         }
@@ -2053,16 +2072,16 @@ export default class Sensors {
         ];
         for ( let i = 0; i < labels.length; i++ ) {
             const label = labels[ i ];
-            if ( ! label ) {
+            if ( ! label || ! label.element ) {
                 continue;
             }
-            if ( label.userData.texture ) {
-                label.userData.texture.dispose();
-            }
-            if ( label.material ) {
-                label.material.dispose();
+            if ( label.element.parentNode ) {
+                label.element.parentNode.removeChild( label.element );
             }
         }
+        this.selectionPlanarLabel = null;
+        this.selectionVerticalLabel = null;
+        this.selectionDirectLabel = null;
 
         if ( this.renderer ) {
             this.renderer.dispose();

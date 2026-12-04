@@ -1630,6 +1630,58 @@
             }
         }
 
+        // Minimap-style icons: fixed screen size, tracked to 3D chart points.
+        .sensors_markers {
+            position: absolute;
+            inset: 0;
+            z-index: 1;
+            pointer-events: none;
+            overflow: hidden;
+        }
+
+        .sensors_marker {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 1.1rem;
+            height: 1.1rem;
+            margin: 0;
+            padding: 0;
+            border: 0;
+            background: transparent;
+            pointer-events: auto;
+            cursor: pointer;
+            transform: translate(-50%, -50%);
+            filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.85));
+
+            &[hidden] {
+                display: none;
+            }
+
+            &.is-selected {
+                width: 1.35rem;
+                height: 1.35rem;
+            }
+
+            &.is-player {
+                width: 1.25rem;
+                height: 1.25rem;
+                pointer-events: none;
+            }
+
+            .sensors_marker_icon,
+            .sensors_marker_icon svg {
+                display: block;
+                width: 100%;
+                height: 100%;
+            }
+
+            .sensors_marker_icon path,
+            .sensors_marker_icon rect {
+                fill: none;
+            }
+        }
+
         .sensors_chrome {
             position: absolute;
             inset: 0;
@@ -1667,17 +1719,17 @@
             color: #fff;
         }
 
-        // Left stack: collapsible contacts above the selection panel.
+        // Left stack: collapsible contacts only (selection panel is bottom-anchored).
         .sensors_sidebar {
             position: absolute;
             top: calc(@css{ min(2.5dvw, 2.5dvh) } + 2.85rem);
             left: @css{ min(2.5dvw, 2.5dvh) };
-            bottom: @css{ min(2.5dvw, 2.5dvh) };
             width: min(22rem, 42dvw);
             display: flex;
             flex-direction: column;
             gap: 0.65rem;
             min-height: 0;
+            max-height: calc(100% - 7.5rem);
             pointer-events: none;
             box-sizing: border-box;
         }
@@ -1828,6 +1880,8 @@
             tbody tr {
                 cursor: pointer;
                 border-bottom: 1px solid rgba(143, 162, 255, 0.08);
+                // Standing colour from sensors.blipColour (green default / red hostile).
+                --sensors-contact-colour: #00ff00;
 
                 &:hover {
                     background: rgba(143, 162, 255, 0.1);
@@ -1835,22 +1889,40 @@
 
                 &[data-selected='true'] {
                     background: rgba(143, 162, 255, 0.22);
-                    color: #fff;
+                }
+
+                &[data-faction='hostile'] {
+                    &:hover {
+                        background: rgba(255, 0, 0, 0.12);
+                    }
+
+                    &[data-selected='true'] {
+                        background: rgba(255, 0, 0, 0.22);
+                    }
                 }
 
                 td {
-                    color: #e8eeff;
+                    color: var(--sensors-contact-colour);
                 }
             }
         }
 
         .sensors_panel {
-            flex: 0 0 auto;
-            width: 100%;
-            padding: 0.85rem 1rem 0.75rem;
+            position: absolute;
+            left: 50%;
+            bottom: @css{ min(2.5dvw, 2.5dvh) };
+            transform: translateX(-50%);
+            z-index: 2;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 0.65rem 1.1rem;
+            width: max-content;
+            max-width: min(52rem, calc(100% - 2 * min(2.5dvw, 2.5dvh)));
+            padding: 0.55rem 0.85rem;
             box-sizing: border-box;
             pointer-events: auto;
-            background: rgba(10, 14, 36, 0.78);
+            background: rgba(10, 14, 36, 0.82);
             border: 1px solid rgba(143, 162, 255, 0.35);
             color: #c5ceff;
             font-family: monospace;
@@ -1868,14 +1940,23 @@
             .sensors_contacts {
                 max-height: min(32dvh, 14rem);
             }
+
+            .sensors_panel {
+                left: @css{ min(2.5dvw, 2.5dvh) };
+                right: @css{ min(2.5dvw, 2.5dvh) };
+                width: auto;
+                max-width: none;
+                transform: none;
+            }
         }
 
         .sensors_panel_row {
             display: grid;
-            grid-template-columns: 5.5rem minmax(0, 1fr);
-            gap: 0.45rem;
+            grid-template-columns: auto minmax(0, 1fr);
+            gap: 0.35rem 0.45rem;
             align-items: baseline;
-            margin-bottom: 0.35rem;
+            margin: 0;
+            min-width: 0;
         }
 
         .sensors_label {
@@ -1887,6 +1968,7 @@
 
         .sensors_value {
             min-width: 0;
+            max-width: 11rem;
             overflow: hidden;
             text-overflow: ellipsis;
             white-space: nowrap;
@@ -1896,7 +1978,8 @@
         }
 
         .sensors_lock {
-            margin-top: 0.55rem;
+            margin: 0;
+            margin-left: auto;
             color: #8fa2ff;
         }
     }

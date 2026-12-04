@@ -18,15 +18,14 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 const GRID_RADIUS = 48;
-// Same scale for contact positions and structure ghosts (~12000 world units on the disc).
-const WORLD_SCALE = 0.004;
-const BLIP_RADIUS = 0.9;
-const PLAYER_BLIP_RADIUS = 1.15;
+// Same scale for contact positions and structure ghosts (~48000 world units on the disc).
+const WORLD_SCALE = 0.001;
 const DISTANCE_NUB_METRES = 10000;
-const COLOUR_FRIENDLY = 0x5ec8ff;
-const COLOUR_HOSTILE = 0xff6b7a;
-const COLOUR_NEUTRAL = 0x8b9cff;
-const COLOUR_PLAYER = 0xe8eeff;
+const PLAYER_MARKER_ID = '__player__';
+// Minimap green for all non-hostile contacts; hostility uses the same red everywhere.
+const COLOUR_DEFAULT = 0x00ff00;
+const COLOUR_HOSTILE = 0xff0000;
+const COLOUR_PLAYER = COLOUR_DEFAULT;
 const COLOUR_GRID = 0x5b6fd6;
 const COLOUR_SELECTED = 0xb8c4ff;
 const COLOUR_STRUCTURE = 0xffffff;
@@ -98,8 +97,8 @@ export default class Sensors {
         this.selectedUuid = null;
         this.selectedMesh = null;
         this.blips = {};
+        this.markers = {};
         this.icons = this.loadMapIcons();
-        this._iconMaterials = {};
         this._size = new THREE.Vector2();
         this._worldScaleVec = new THREE.Vector3();
         this._pointer = new THREE.Vector2();
@@ -115,9 +114,14 @@ export default class Sensors {
         this._worldQuat = new THREE.Quaternion();
         this._box = new THREE.Box3();
         this._boxSize = new THREE.Vector3();
+        this._projected = new THREE.Vector3();
+
+        this.markerRoot = this.container
+            ? this.container.querySelector( '[data-sensors-markers]' )
+            : null;
 
         this.scene = new THREE.Scene();
-        this.camera = new THREE.PerspectiveCamera( 50, 1, 0.1, 2000 );
+        this.camera = new THREE.PerspectiveCamera( 50, 1, 0.1, 4000 );
         this.camera.up.set( 0, 1, 0 );
         this.camera.position.set( 0, 42, 72 );
         this.camera.lookAt( 0, 0, 0 );
@@ -148,7 +152,8 @@ export default class Sensors {
         this.controls.enableDamping = true;
         this.controls.dampingFactor = 0.08;
         this.controls.minDistance = 28;
-        this.controls.maxDistance = 140;
+        // Zoom out far enough to read the full disc and contacts just beyond the ring.
+        this.controls.maxDistance = 320;
         this.controls.maxPolarAngle = Math.PI * 0.48;
         this.controls.target.set( 0, 0, 0 );
         this.controls.enabled = false;
@@ -400,11 +405,12 @@ export default class Sensors {
             ? this._guideTarget.copy( blip.userData.guidePosition )
             : blip.position;
         const ranges = this.getSelectionWorldRanges();
+        const playerY = this.playerBlip ? this.playerBlip.position.y : 0;
         this._groundPoint.set( targetPos.x, 0, targetPos.z );
         this.clearDistanceNubs();
         let nubIndex = 0;
 
-        // Planar run: player origin → ground mark under the contact.
+        // Planar run: chart centre → ground mark under the contact.
         this._lineStart.set( 0, 0.05, 0 );
         this._lineEnd.set( targetPos.x, 0.05, targetPos.z );
         this.setLineEndpoints( this.selectionGroundGeom, this._lineStart, this._lineEnd );
@@ -422,9 +428,9 @@ export default class Sensors {
             this.formatDistance( ranges.planar )
         );
 
-        // Elevation stem + direct diagonal when the contact is above/below the plane.
-        const elevation = Math.abs( targetPos.y );
-        if ( elevation > 0.15 ) {
+        // Elevation stem + direct diagonal when the contact is off the player altitude.
+        const elevationDelta = Math.abs( targetPos.y - playerY );
+        if ( elevationDelta > 0.15 ) {
             this.selectionVerticalLine.visible = true;
             this.setLineEndpoints(
                 this.selectionVerticalGeom,
@@ -448,7 +454,7 @@ export default class Sensors {
                 this.formatDistance( ranges.vertical )
             );
 
-            this._lineStart.set( 0, 0, 0 );
+            this._lineStart.set( 0, playerY, 0 );
             this.setLineEndpoints(
                 this.selectionDiagonalGeom,
                 this._lineStart,
@@ -463,7 +469,7 @@ export default class Sensors {
             this.selectionDiagonalLine.visible = true;
             this._labelMid.set(
                 targetPos.x * 0.5,
-                targetPos.y * 0.5,
+                ( playerY + targetPos.y ) * 0.5,
                 targetPos.z * 0.5
             );
             // Nudge the direct label off the diagonal slightly so it stays readable.
@@ -626,13 +632,8 @@ export default class Sensors {
     }
 
     buildPlayerBlip() {
-        const geometry = new THREE.SphereGeometry( PLAYER_BLIP_RADIUS, 16, 12 );
-        const material = new THREE.MeshBasicMaterial( {
-            color: COLOUR_PLAYER,
-            transparent: true,
-            opacity: 0.9,
-        } );
-        this.playerBlip = new THREE.Mesh( geometry, material );
+        // Invisible chart anchor — the visible player mark is a DOM overlay icon.
+        this.playerBlip = new THREE.Object3D();
         this.playerBlip.position.set( 0, 0, 0 );
         this.playerBlip.userData.sensorsBlip = true;
         this.playerBlip.userData.isPlayer = true;
@@ -730,7 +731,15 @@ export default class Sensors {
         fp.needsUpdate = true;
         this.viewFrustumFarGeom.computeBoundingSphere();
 
-        this.viewFrustum.position.set( 0, 0, 0 );
+        // Match player altitude on the chart (ignore the icon lift above the mark).
+        const seaLevel = this.getWaterSurfaceY();
+        const playerMesh = this.getPlayerMesh();
+        let frustumY = 0;
+        if ( playerMesh ) {
+            playerMesh.getWorldPosition( this._playerWorld );
+            frustumY = ( this._playerWorld.y - seaLevel ) * WORLD_SCALE;
+        }
+        this.viewFrustum.position.set( 0, frustumY, 0 );
         this.viewFrustum.quaternion.copy( cam.quaternion );
     }
 
@@ -823,6 +832,24 @@ export default class Sensors {
         if ( this.contactsBody ) {
             this.contactsBody.addEventListener( 'click', this._onContactsClick );
         }
+        this._onMarkerClick = ( event ) => {
+            if ( ! this.open ) {
+                return;
+            }
+            const marker = event.target.closest( '[data-sensors-marker]' );
+            if ( ! marker || ! marker.dataset.uuid ) {
+                return;
+            }
+            event.preventDefault();
+            event.stopPropagation();
+            const blip = this.blips[ marker.dataset.uuid ];
+            if ( blip ) {
+                this.selectBlip( blip );
+            }
+        };
+        if ( this.markerRoot ) {
+            this.markerRoot.addEventListener( 'click', this._onMarkerClick );
+        }
         if ( this.canvas ) {
             this.canvas.addEventListener( 'pointerdown', this._onPointerDown );
             this.canvas.addEventListener( 'pointermove', this._onPointerMove );
@@ -843,7 +870,13 @@ export default class Sensors {
         // Compact by default on narrow / short viewports so the map stays readable.
         this.setContactsCollapsed( this.preferCollapsedContacts() );
         this.syncSize();
+        // Drop cached ghost scales so WORLD_SCALE changes take effect immediately.
+        const blipUuids = Object.keys( this.blips );
+        for ( let i = 0; i < blipUuids.length; i++ ) {
+            delete this.blips[ blipUuids[ i ] ].userData.sensorsGhostScale;
+        }
         this.syncBlips();
+        this.syncDomMarkers();
         this.syncContactsTable();
         this.ensureContactsRefresh();
         this.restoreSelectionOnOpen();
@@ -1031,46 +1064,114 @@ export default class Sensors {
     }
 
     /**
-     * Shared SpriteMaterial for a minimap icon (white stroke, tinted per faction).
+     * CSS colour string from a Three.js hex colour.
      */
-    iconMaterial( iconName ) {
-        if ( this._iconMaterials[ iconName ] ) {
-            return this._iconMaterials[ iconName ];
-        }
-        const svg = this.icons[ iconName ];
-        if ( ! svg ) {
-            return null;
-        }
-        const tintable = String( svg ).replace( /stroke:\s*#00FF00/gi, 'stroke:#ffffff' );
-        const url = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent( tintable );
-        const texture = new THREE.TextureLoader().load( url );
-        if ( 'colorSpace' in texture ) {
-            texture.colorSpace = THREE.SRGBColorSpace;
-        }
-        const material = new THREE.SpriteMaterial( {
-            map: texture,
-            transparent: true,
-            depthTest: true,
-            depthWrite: false,
-        } );
-        this._iconMaterials[ iconName ] = material;
-        return material;
+    colourCss( colour ) {
+        const hex = ( colour >>> 0 ).toString( 16 ).padStart( 6, '0' );
+        return '#' + hex;
     }
 
     /**
-     * Billboard marker using the same SVG family as the minimap.
+     * Tint minimap SVG strokes on a DOM marker (same approach as the 2D map).
      */
-    createIconSprite( iconName, colour ) {
-        const base = this.iconMaterial( iconName );
-        if ( ! base ) {
+    tintMarkerElement( element, colour ) {
+        if ( ! element ) {
+            return;
+        }
+        const stroke = this.colourCss( colour );
+        const shapes = element.querySelectorAll( 'path, rect, circle, polygon, polyline' );
+        for ( let i = 0; i < shapes.length; i++ ) {
+            shapes[ i ].style.stroke = stroke;
+        }
+    }
+
+    /**
+     * Ensure a fixed-size DOM icon tracked to a chart-space point.
+     */
+    ensureDomMarker( id, iconName, colour, options = {} ) {
+        if ( ! this.markerRoot ) {
             return null;
         }
-        const material = base.clone();
-        material.color.setHex( colour );
-        const sprite = new THREE.Sprite( material );
-        sprite.scale.set( 2.6, 2.6, 1 );
-        sprite.userData.sensorsIconSprite = true;
-        return sprite;
+
+        let marker = this.markers[ id ];
+        if ( ! marker ) {
+            const element = document.createElement( 'button' );
+            element.type = 'button';
+            element.className = 'sensors_marker sensors_marker-' + iconName;
+            element.dataset.sensorsMarker = 'true';
+            element.dataset.uuid = id;
+            if ( options.isPlayer ) {
+                element.classList.add( 'is-player' );
+                element.tabIndex = -1;
+            }
+            element.innerHTML = '<span class="sensors_marker_icon">'
+                + ( this.icons[ iconName ] || '' )
+                + '</span>';
+            this.markerRoot.appendChild( element );
+            marker = {
+                element,
+                chartPosition: new THREE.Vector3(),
+                iconName,
+            };
+            this.markers[ id ] = marker;
+        }
+
+        marker.element.classList.toggle( 'is-selected', !! options.selected );
+        this.tintMarkerElement( marker.element, colour );
+        return marker;
+    }
+
+    removeDomMarker( id ) {
+        const marker = this.markers[ id ];
+        if ( ! marker ) {
+            return;
+        }
+        if ( marker.element && marker.element.parentNode ) {
+            marker.element.parentNode.removeChild( marker.element );
+        }
+        delete this.markers[ id ];
+    }
+
+    clearDomMarkers() {
+        const ids = Object.keys( this.markers );
+        for ( let i = 0; i < ids.length; i++ ) {
+            this.removeDomMarker( ids[ i ] );
+        }
+    }
+
+    /**
+     * Project chart-space points to the markers layer (fixed screen size).
+     */
+    syncDomMarkers() {
+        if ( ! this.markerRoot || ! this.canvasHost ) {
+            return;
+        }
+
+        const width = this.canvasHost.clientWidth || 1;
+        const height = this.canvasHost.clientHeight || 1;
+        const ids = Object.keys( this.markers );
+
+        for ( let i = 0; i < ids.length; i++ ) {
+            const marker = this.markers[ ids[ i ] ];
+            this._projected.copy( marker.chartPosition ).project( this.camera );
+
+            // Behind the camera / outside the clip volume.
+            if (
+                this._projected.z < -1
+                || this._projected.z > 1
+                || ! Number.isFinite( this._projected.x )
+                || ! Number.isFinite( this._projected.y )
+            ) {
+                marker.element.hidden = true;
+                continue;
+            }
+
+            const x = ( this._projected.x * 0.5 + 0.5 ) * width;
+            const y = ( -this._projected.y * 0.5 + 0.5 ) * height;
+            marker.element.hidden = false;
+            marker.element.style.left = x.toFixed( 1 ) + 'px';
+            marker.element.style.top = y.toFixed( 1 ) + 'px';
+        }
     }
 
     /**
@@ -1101,21 +1202,12 @@ export default class Sensors {
     }
 
     /**
-     * Scanner contacts plus scene structures that may not be weapon-targetable.
+     * Scanner contacts plus scene structures / craft registries for a full chart.
      */
     getSensorContacts() {
         const contacts = [];
         const seen = {};
         const targets = this.getScannerTargets();
-
-        for ( let i = 0; i < targets.length; i++ ) {
-            const mesh = targets[ i ] && targets[ i ].mesh;
-            if ( ! mesh || seen[ mesh.uuid ] ) {
-                continue;
-            }
-            seen[ mesh.uuid ] = true;
-            contacts.push( mesh );
-        }
 
         const addContact = ( mesh ) => {
             if ( ! mesh || seen[ mesh.uuid ] ) {
@@ -1125,6 +1217,10 @@ export default class Sensors {
             contacts.push( mesh );
         };
 
+        for ( let i = 0; i < targets.length; i++ ) {
+            addContact( targets[ i ] && targets[ i ].mesh );
+        }
+
         const scene = l.current_scene && l.current_scene.scene;
         if ( scene && scene.children ) {
             for ( let i = 0; i < scene.children.length; i++ ) {
@@ -1132,18 +1228,32 @@ export default class Sensors {
                 if ( this.isStructureMesh( child ) ) {
                     addContact( child );
                 }
+                // Targetable craft on the scene root (pirates, cargo, …).
+                else if ( child.userData && child.userData.targetable ) {
+                    addContact( child );
+                }
             }
         }
 
-        // Refinery registry — instances may not always sit on the scene root.
-        const refineries = l.scenograph.objects
-            && l.scenograph.objects.structures
-            && l.scenograph.objects.structures.refinery
-            && l.scenograph.objects.structures.refinery.instances;
-        if ( refineries ) {
-            for ( let i = 0; i < refineries.length; i++ ) {
-                addContact( refineries[ i ] );
+        const addInstances = ( instances ) => {
+            if ( ! instances ) {
+                return;
             }
+            for ( let i = 0; i < instances.length; i++ ) {
+                addContact( instances[ i ] );
+            }
+        };
+
+        const structures = l.scenograph.objects && l.scenograph.objects.structures;
+        if ( structures ) {
+            addInstances( structures.refinery && structures.refinery.instances );
+            addInstances( structures.extractor && structures.extractor.instances );
+        }
+
+        const vehicles = l.scenograph.objects && l.scenograph.objects.vehicles;
+        if ( vehicles ) {
+            addInstances( vehicles.raven && vehicles.raven.instances );
+            addInstances( vehicles.cargoShip && vehicles.cargoShip.instances );
         }
 
         return contacts;
@@ -1170,14 +1280,18 @@ export default class Sensors {
     }
 
     blipColour( playerObject, targetObject ) {
-        const faction = this.factionLabel( playerObject, targetObject );
-        if ( faction === 'Friendly' ) {
-            return COLOUR_FRIENDLY;
-        }
-        if ( faction === 'Hostile' ) {
+        if ( this.factionLabel( playerObject, targetObject ) === 'Hostile' ) {
             return COLOUR_HOSTILE;
         }
-        return COLOUR_NEUTRAL;
+        return COLOUR_DEFAULT;
+    }
+
+    /**
+     * Standing colour for a contact mesh (shared by chart icons and the table).
+     */
+    contactColour( playerObject, mesh ) {
+        const object = mesh && mesh.userData && mesh.userData.object;
+        return this.blipColour( playerObject, object );
     }
 
     formatDistance( meters ) {
@@ -1244,11 +1358,14 @@ export default class Sensors {
 
     /**
      * Type cell: minimap icon, double space, then type name (e.g. square + Refinery).
+     * Icon stroke matches chart hostility colour.
      */
-    formatTypeCell( mesh ) {
+    formatTypeCell( mesh, colour ) {
         const typeName = this.displayType( mesh );
         const iconName = this.iconNameForMesh( mesh );
-        const iconSvg = this.icons[ iconName ] || '';
+        const stroke = this.colourCss( colour );
+        const iconSvg = String( this.icons[ iconName ] || '' )
+            .replace( /stroke:\s*#00FF00/gi, 'stroke:' + stroke );
         return '<span class="sensors_type_icon sensors_type_icon-'
             + this.escapeHtml( iconName )
             + '" aria-hidden="true">'
@@ -1293,27 +1410,31 @@ export default class Sensors {
             blip = null;
         }
 
+        // Craft icons are DOM overlays; replace any leftover 3D icon meshes/sprites.
+        if (
+            blip
+            && ! wantsStructure
+            && ( blip.isMesh || blip.isSprite )
+        ) {
+            this.removeBlip( uuid );
+            blip = null;
+        }
+
         if ( blip ) {
             if ( blip.userData.isStructureGhost ) {
-                this.tintGhostMaterials(
-                    blip,
-                    colour === COLOUR_SELECTED ? COLOUR_SELECTED : COLOUR_STRUCTURE,
-                    colour === COLOUR_SELECTED ? 0.95 : 0.78
-                );
-                if ( blip.userData.iconSprite && blip.userData.iconSprite.material ) {
-                    blip.userData.iconSprite.material.color.setHex(
-                        colour === COLOUR_SELECTED ? COLOUR_SELECTED : COLOUR_STRUCTURE
-                    );
+                // Ghosts stay pale; hostility is shown on the DOM icon / table.
+                this.tintGhostMaterials( blip, COLOUR_STRUCTURE, 0.78 );
+                // Drop any legacy 3D icon sprite attached to the ghost.
+                if ( blip.userData.iconSprite ) {
+                    this.blipRoot.remove( blip.userData.iconSprite );
+                    if ( blip.userData.iconSprite.material ) {
+                        blip.userData.iconSprite.material.dispose();
+                    }
+                    blip.userData.iconSprite = null;
                 }
-            }
-            else if ( blip.material ) {
-                blip.material.color.setHex( colour );
-                blip.material.opacity = colour === COLOUR_SELECTED ? 1 : 0.92;
             }
             return blip;
         }
-
-        const iconName = this.iconNameForMesh( sourceMesh );
 
         if ( wantsStructure ) {
             blip = sourceMesh.clone( true );
@@ -1335,28 +1456,13 @@ export default class Sensors {
                     removeList[ i ].parent.remove( removeList[ i ] );
                 }
             }
-
-            // Minimap structure square as a fixed-size billboard above the ghost.
-            const iconSprite = this.createIconSprite( iconName, COLOUR_STRUCTURE );
-            if ( iconSprite ) {
-                blip.userData.iconSprite = iconSprite;
-                this.blipRoot.add( iconSprite );
-            }
         }
         else {
-            // Craft / missiles: same chevron / ship icons as the minimap.
-            blip = this.createIconSprite( iconName, colour );
-            if ( ! blip ) {
-                const geometry = new THREE.SphereGeometry( BLIP_RADIUS, 12, 10 );
-                const material = new THREE.MeshBasicMaterial( {
-                    color: colour,
-                    transparent: true,
-                    opacity: 0.82,
-                } );
-                blip = new THREE.Mesh( geometry, material );
-            }
+            // Invisible chart anchor — visible mark is a DOM overlay icon.
+            blip = new THREE.Object3D();
             blip.userData.sensorsBlip = true;
             blip.userData.isStructureGhost = false;
+            blip.userData.isIconBlip = true;
             blip.userData.targetUuid = uuid;
         }
 
@@ -1398,6 +1504,7 @@ export default class Sensors {
             }
             blip.userData.iconSprite = null;
         }
+        this.removeDomMarker( uuid );
         this.blipRoot.remove( blip );
         this.disposeObject3D( blip );
         delete this.blips[ uuid ];
@@ -1412,6 +1519,23 @@ export default class Sensors {
         const playerObject = playerMesh.userData && playerMesh.userData.object;
         const contacts = this.getSensorContacts();
         const seen = {};
+        const seaLevel = this.getWaterSurfaceY();
+
+        playerMesh.getWorldPosition( this._playerWorld );
+        // Player rides above the chart plane by true altitude (sea-relative).
+        const playerChartY = ( this._playerWorld.y - seaLevel ) * WORLD_SCALE;
+        if ( this.playerBlip ) {
+            this.playerBlip.position.set( 0, playerChartY, 0 );
+        }
+        const playerMarker = this.ensureDomMarker(
+            PLAYER_MARKER_ID,
+            'aircraft',
+            COLOUR_PLAYER,
+            { isPlayer: true }
+        );
+        if ( playerMarker ) {
+            playerMarker.chartPosition.set( 0, playerChartY, 0 );
+        }
 
         for ( let i = 0; i < contacts.length; i++ ) {
             const mesh = contacts[ i ];
@@ -1424,41 +1548,32 @@ export default class Sensors {
 
             const isWell = this.isWellMesh( mesh );
             mesh.getWorldPosition( this._worldPos );
-            playerMesh.getWorldPosition( this._playerWorld );
             mesh.getWorldQuaternion( this._worldQuat );
 
             const displayRootY = isWell
                 ? this.getWellDisplayRootY( mesh )
                 : this._worldPos.y;
-            const surfaceY = isWell ? this.getWaterSurfaceY() : this._worldPos.y;
-            this._offset.set(
-                this._worldPos.x - this._playerWorld.x,
-                displayRootY - this._playerWorld.y,
-                this._worldPos.z - this._playerWorld.z
-            );
-            this._offset.multiplyScalar( WORLD_SCALE );
+            const surfaceY = isWell ? seaLevel : this._worldPos.y;
 
-            // Soft clamp to the tactical disc while preserving direction.
-            const planar = Math.sqrt(
-                this._offset.x * this._offset.x + this._offset.z * this._offset.z
+            // Miniature chart: XZ relative to the player, Y relative to sea level
+            // (not player altitude — otherwise high flight piles the map far below).
+            this._offset.set(
+                ( this._worldPos.x - this._playerWorld.x ) * WORLD_SCALE,
+                ( displayRootY - seaLevel ) * WORLD_SCALE,
+                ( this._worldPos.z - this._playerWorld.z ) * WORLD_SCALE
             );
-            if ( planar > GRID_RADIUS * 0.95 ) {
-                const scale = ( GRID_RADIUS * 0.95 ) / planar;
-                this._offset.x *= scale;
-                this._offset.z *= scale;
-            }
+
+            // True radial placement — never soft-clamp onto the rim (that stacked
+            // distant same-bearing contacts on top of each other). Contacts beyond
+            // GRID_RADIUS stay outside the degree ring as an honest miniature.
 
             const object = mesh.userData && mesh.userData.object;
             const selected = uuid === this.selectedUuid;
-            const colour = selected
-                ? COLOUR_SELECTED
-                : ( this.isStructureMesh( mesh )
-                    ? COLOUR_STRUCTURE
-                    : this.blipColour( playerObject, object ) );
+            // Standing colour only — selection is shown via marker size / table state.
+            const colour = this.blipColour( playerObject, object );
             const blip = this.ensureBlip( uuid, mesh, colour );
-            blip.position.copy( this._offset );
-            blip.quaternion.copy( this._worldQuat );
             blip.userData.mesh = mesh;
+            blip.visible = true;
             // Surface mark distance for wells (mouth on the water, not the shaft tip).
             this._lineStart.set( this._worldPos.x, surfaceY, this._worldPos.z );
             blip.userData.worldDistance = this._lineStart.distanceTo( this._playerWorld );
@@ -1469,39 +1584,37 @@ export default class Sensors {
             blip.userData.guidePosition.set(
                 this._offset.x,
                 isWell
-                    ? ( surfaceY - this._playerWorld.y ) * WORLD_SCALE
+                    ? ( surfaceY - seaLevel ) * WORLD_SCALE
                     : this._offset.y,
                 this._offset.z
             );
 
+            let markerY = this._offset.y;
             if ( blip.userData.isStructureGhost ) {
-                // True map scale — same WORLD_SCALE as positions (no soft-cap distortion).
+                blip.position.copy( this._offset );
+                blip.quaternion.copy( this._worldQuat );
+                // True map scale — same WORLD_SCALE as positions.
                 const ghostScale = this.resolveStructureGhostScale( mesh, blip );
                 blip.scale.copy( mesh.scale ).multiplyScalar( ghostScale );
 
-                const iconSprite = blip.userData.iconSprite;
-                if ( iconSprite ) {
-                    // Fixed screen-ish marker size; sits above the scaled ghost.
-                    mesh.updateWorldMatrix( true, true );
-                    this._box.setFromObject( mesh );
-                    const topY = ( this._box.max.y - this._playerWorld.y ) * WORLD_SCALE;
-                    iconSprite.position.set(
-                        this._offset.x,
-                        Math.max( this._offset.y, topY ) + 2.2,
-                        this._offset.z
-                    );
-                    const iconSize = selected ? 3.0 : 2.4;
-                    iconSprite.scale.set( iconSize, iconSize, 1 );
-                    iconSprite.visible = true;
-                }
+                mesh.updateWorldMatrix( true, true );
+                this._box.setFromObject( mesh );
+                const topY = ( this._box.max.y - seaLevel ) * WORLD_SCALE;
+                markerY = Math.max( this._offset.y, topY ) + 0.8;
             }
             else {
-                const iconSize = selected ? 3.2 : 2.6;
-                blip.scale.set( iconSize, iconSize, 1 );
-                if ( blip.material ) {
-                    blip.material.opacity = selected ? 1 : 0.92;
-                    blip.material.color.setHex( colour );
-                }
+                blip.position.copy( this._offset );
+                markerY = this._offset.y + 0.8;
+            }
+
+            const marker = this.ensureDomMarker(
+                uuid,
+                this.iconNameForMesh( mesh ),
+                colour,
+                { selected }
+            );
+            if ( marker ) {
+                marker.chartPosition.set( this._offset.x, markerY, this._offset.z );
             }
         }
 
@@ -1525,7 +1638,7 @@ export default class Sensors {
             this.selectionGuide.visible = false;
         }
 
-        // Contacts table refreshes on the UI timer while open.
+        this.syncDomMarkers();
     }
 
     /**
@@ -1589,6 +1702,11 @@ export default class Sensors {
             return;
         }
 
+        const playerMesh = this.getPlayerMesh();
+        const playerObject = playerMesh
+            && playerMesh.userData
+            && playerMesh.userData.object;
+
         const rows = [];
         const uuids = Object.keys( this.blips );
         for ( let i = 0; i < uuids.length; i++ ) {
@@ -1597,13 +1715,18 @@ export default class Sensors {
             if ( ! mesh ) {
                 continue;
             }
+            const object = mesh.userData && mesh.userData.object;
+            const colour = this.contactColour( playerObject, mesh );
+            const faction = this.factionLabel( playerObject, object );
             rows.push( {
                 uuid: uuids[ i ],
                 name: this.displayName( mesh ),
-                typeHtml: this.formatTypeCell( mesh ),
+                typeHtml: this.formatTypeCell( mesh, colour ),
                 distance: typeof blip.userData.worldDistance === 'number'
                     ? blip.userData.worldDistance
                     : 0,
+                colour,
+                faction,
             } );
         }
 
@@ -1613,16 +1736,23 @@ export default class Sensors {
             this.contactsCount.textContent = String( rows.length );
         }
 
-        const signature = rows.map( ( row ) => row.uuid ).join( '|' );
+        const signature = rows.map( ( row ) => {
+            return row.uuid + ':' + row.colour + ':' + row.faction;
+        } ).join( '|' );
         if ( signature !== this._contactsSignature ) {
             this._contactsSignature = signature;
             let html = '';
             for ( let i = 0; i < rows.length; i++ ) {
                 const row = rows[ i ];
+                const colourCss = this.colourCss( row.colour );
                 html += '<tr data-sensors-contact data-uuid="'
                     + row.uuid
+                    + '" data-faction="'
+                    + this.escapeHtml( row.faction.toLowerCase() )
                     + '" data-selected="'
                     + ( row.uuid === this.selectedUuid ? 'true' : 'false' )
+                    + '" style="--sensors-contact-colour:'
+                    + colourCss
                     + '"><td>'
                     + this.escapeHtml( row.name )
                     + '</td><td class="sensors_contact_type">'
@@ -1645,6 +1775,11 @@ export default class Sensors {
                 return;
             }
             tr.dataset.selected = rows[ i ].uuid === this.selectedUuid ? 'true' : 'false';
+            tr.dataset.faction = rows[ i ].faction.toLowerCase();
+            tr.style.setProperty(
+                '--sensors-contact-colour',
+                this.colourCss( rows[ i ].colour )
+            );
             const distanceCell = tr.querySelector( '[data-sensors-contact-distance]' );
             if ( distanceCell ) {
                 distanceCell.textContent = this.formatDistance( rows[ i ].distance );
@@ -1674,7 +1809,15 @@ export default class Sensors {
         this._pointer.y = -( ( clientY - rect.top ) / rect.height ) * 2 + 1;
         this._raycaster.setFromCamera( this._pointer, this.camera );
 
-        const blipMeshes = Object.keys( this.blips ).map( ( uuid ) => this.blips[ uuid ] );
+        // Craft / type icons are DOM overlays; only structure ghosts are pickable here.
+        const blipMeshes = [];
+        const blipUuids = Object.keys( this.blips );
+        for ( let i = 0; i < blipUuids.length; i++ ) {
+            const entry = this.blips[ blipUuids[ i ] ];
+            if ( entry.userData && entry.userData.isStructureGhost ) {
+                blipMeshes.push( entry );
+            }
+        }
         const hits = this._raycaster.intersectObjects( blipMeshes, true );
         if ( ! hits.length ) {
             this.clearSelection();
@@ -1717,6 +1860,7 @@ export default class Sensors {
         }
         if ( this.factionElement ) {
             this.factionElement.textContent = '—';
+            this.factionElement.style.color = '';
         }
         if ( this.distanceElement ) {
             this.distanceElement.textContent = '—';
@@ -1751,12 +1895,16 @@ export default class Sensors {
             }
         }
 
+        const faction = this.factionLabel( playerObject, targetObject );
+        const colour = this.blipColour( playerObject, targetObject );
+
         this.panel.hidden = false;
         if ( this.nameElement ) {
             this.nameElement.textContent = this.displayName( this.selectedMesh );
         }
         if ( this.factionElement ) {
-            this.factionElement.textContent = this.factionLabel( playerObject, targetObject );
+            this.factionElement.textContent = faction;
+            this.factionElement.style.color = this.colourCss( colour );
         }
         if ( this.distanceElement ) {
             this.distanceElement.textContent = this.formatDistance( distance );
@@ -1798,6 +1946,9 @@ export default class Sensors {
         if ( this.contactsBody ) {
             this.contactsBody.removeEventListener( 'click', this._onContactsClick );
         }
+        if ( this.markerRoot && this._onMarkerClick ) {
+            this.markerRoot.removeEventListener( 'click', this._onMarkerClick );
+        }
         if ( this.canvas ) {
             this.canvas.removeEventListener( 'pointerdown', this._onPointerDown );
             this.canvas.removeEventListener( 'pointermove', this._onPointerMove );
@@ -1813,10 +1964,9 @@ export default class Sensors {
         for ( let i = 0; i < uuids.length; i++ ) {
             this.removeBlip( uuids[ i ] );
         }
+        this.clearDomMarkers();
 
         if ( this.playerBlip ) {
-            this.playerBlip.geometry.dispose();
-            this.playerBlip.material.dispose();
             this.playerBlip = null;
         }
 
@@ -1900,6 +2050,8 @@ export default class Sensors {
         if ( sensors.controls ) {
             sensors.controls.update();
         }
+        // Project after orbit damping so icons stay glued while zooming.
+        sensors.syncDomMarkers();
         if ( sensors.renderer ) {
             sensors.renderer.render( sensors.scene, sensors.camera );
         }

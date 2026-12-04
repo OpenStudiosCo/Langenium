@@ -1203,14 +1203,21 @@ export default class Sensors {
 
     /**
      * Scanner contacts plus scene structures / craft registries for a full chart.
+     * The player is charted only as the centre marker — never as a second contact.
      */
     getSensorContacts() {
         const contacts = [];
         const seen = {};
         const targets = this.getScannerTargets();
+        const playerMesh = this.getPlayerMesh();
+        const playerUuid = playerMesh ? playerMesh.uuid : null;
 
         const addContact = ( mesh ) => {
             if ( ! mesh || seen[ mesh.uuid ] ) {
+                return;
+            }
+            // Own ship already has the centre aircraft icon.
+            if ( playerUuid && mesh.uuid === playerUuid ) {
                 return;
             }
             seen[ mesh.uuid ] = true;

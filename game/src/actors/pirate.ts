@@ -1,85 +1,316 @@
 /**
  * Pirate NPC
  *
- * Defines an aggressive pirate NPC that attacks nearby aircraft.
+ * Aggressive pirate that patrols, pursues, and uses shared defensive systems.
  */
 
 import * as YUKA from 'yuka';
 
 import BaseActor from './base';
+import { nearestMissileTo } from '../combat/threats.ts';
+
+// Short shuttle along hangar outbound so the bot stays in front of the bay.
+const PATROL_FORWARD_EXTENT = 400;
 
 export default class Pirate extends BaseActor {
 
     follow;
 
-    marker;
+    /**
+     * Seek a lateral break point so inbound seekers must yaw (exploit turn limits).
+     * Fleeing straight away from the missile keeps the craft on the seeker's nose.
+     */
+    evadeBreak;
+
+    /** Client map overlay paints red while this is true. */
+    minimapAlert: boolean = false;
 
     path;
 
-    targets;
+    pursue;
+
+    /** Ms after first seeing a threat before defence may act (imperfect reaction). */
+    defenceReactionMs: number = 350;
+    /** Chance to deploy a decoy when reacting to inbound missiles. */
+    decoyDeployChance: number = 0.55;
+    threatNoticedAt: number = 0;
+    lastDefenceAt: number = 0;
+    defenceCooldownMs: number = 2200;
+    evadeUntil: number = 0;
+    /** World units to the side of the craft for an evade break. */
+    evadeBreakDistance: number = 240;
+
+    /** Mesh that last damaged this pirate (typically the player). */
+    aggroTargetMesh = null;
+    /** Combat-time ms until aggro expires. */
+    aggroUntil: number = 0;
+    /** How long a hit keeps the pirate hunting the aggressor. */
+    aggroDurationMs: number = 10000;
 
     constructor( mesh, scene ) {
         super( mesh, scene );
 
-        this.marker = document.querySelector('#map .marker-bot svg path');
-
         if ( this.type == 'vehicle' ) {
-            this.entity.position.z = this.mesh.position.z;
-            this.entity.position.y = this.mesh.position.y;
             this.entity.maxSpeed = 400;
             this.entity.setRenderComponent( this.mesh, this.sync );
             this.entity.boundingRadius = 20;
             this.entity.smoother = new YUKA.Smoother( 20 );
             this.entity.rotation.order = 'XYZ';
 
-            const loopDistance = -1000;
-
             this.path = new YUKA.Path();
             this.path.loop = true;
-            this.path.add( new YUKA.Vector3( loopDistance, this.mesh.position.y, loopDistance ) );
-            this.path.add( new YUKA.Vector3( loopDistance, this.mesh.position.y, - loopDistance ) );
-            this.path.add( new YUKA.Vector3( - loopDistance, this.mesh.position.y, - loopDistance ) );
-            this.path.add( new YUKA.Vector3( - loopDistance, this.mesh.position.y, loopDistance ) );
 
             this.follow = new YUKA.FollowPathBehavior( this.path );
             this.entity.steering.add( this.follow );
 
-            this.targets = new Map();
+            this.evadeBreak = new YUKA.SeekBehavior( new YUKA.Vector3() );
+            this.evadeBreak.active = false;
+            this.entity.steering.add( this.evadeBreak );
+
+            this.pursue = null;
+
+            // Mesh may still be at the prototype pose; director.loadObject
+            // applies scene config then calls repositionPatrol().
+            this.repositionPatrol();
         }
+    }
+
+    /**
+     * Anchor the YUKA entity and patrol on the mesh's current pose.
+     * Patrol runs along hangar outbound (same basis as depart) so the bot
+     * stays in front of the bay instead of peeling off laterally.
+     */
+    repositionPatrol() {
+        if ( ! this.entity || ! this.path ) {
+            return;
+        }
+
+        const originX = this.mesh.position.x;
+        const originY = this.mesh.position.y;
+        const originZ = this.mesh.position.z;
+        // Match hangarRoute.depart: outbound is (-sin(y), -cos(y)).
+        const heading = this.mesh.rotation.y || 0;
+        const forwardX = -Math.sin( heading );
+        const forwardZ = -Math.cos( heading );
+        const extent = PATROL_FORWARD_EXTENT;
+
+        this.entity.position.set( originX, originY, originZ );
+
+        this.path.clear();
+        this.path.add( new YUKA.Vector3( originX, originY, originZ ) );
+        this.path.add( new YUKA.Vector3(
+            originX + forwardX * extent,
+            originY,
+            originZ + forwardZ * extent
+        ) );
+    }
+
+    ensurePursue( targetEntity ) {
+        if ( this.pursue ) {
+            // Keep pursuit aimed at the live aggressor / player entity.
+            if ( targetEntity && this.pursue.evader !== targetEntity ) {
+                this.pursue.evader = targetEntity;
+            }
+            return this.pursue;
+        }
+        this.pursue = new YUKA.PursuitBehavior( targetEntity, 1 );
+        this.pursue.active = false;
+        this.entity.steering.add( this.pursue );
+        return this.pursue;
+    }
+
+    /**
+     * Client map overlay reads this for marker stroke (presentation only).
+     */
+    setMinimapAlert( hostile ) {
+        this.minimapAlert = !! hostile;
+    }
+
+    /**
+     * Called from aircraft damage when this craft is hit. Forces pursuit of the shooter.
+     */
+    onDamaged( originMesh ) {
+        if ( ! originMesh ) {
+            return;
+        }
+        this.aggroTargetMesh = originMesh;
+        this.aggroUntil = this.getCombatNow() + this.aggroDurationMs;
+    }
+
+    clearAggro() {
+        this.aggroTargetMesh = null;
+        this.aggroUntil = 0;
+    }
+
+    isAggroActive( now ) {
+        if ( ! this.aggroTargetMesh || now >= this.aggroUntil ) {
+            if ( now >= this.aggroUntil ) {
+                this.clearAggro();
+            }
+            return false;
+        }
+        // Drop aggro if the aggressor craft is gone or respawning.
+        const object = this.aggroTargetMesh.userData && this.aggroTargetMesh.userData.object;
+        if ( ! object || object.respawning || this.aggroTargetMesh.visible === false ) {
+            this.clearAggro();
+            return false;
+        }
+        return true;
     }
 
     animate( delta ) {
         super.animate( delta );
 
-        if ( ! this.marker ) {
-            this.marker = document.querySelector('#map .marker-bot svg path');
+        this.updateDefence( delta );
+        this.updateCombatSteering();
+    }
+
+    /**
+     * Shared threat rules: delayed reaction, chance-based decoy, temporary break turn.
+     */
+    updateDefence( delta ) {
+        const now = this.getCombatNow();
+        const inbound = this.getIncomingMissiles();
+        const threatened = inbound.length > 0;
+
+        if ( ! threatened ) {
+            this.threatNoticedAt = 0;
+            if ( now > this.evadeUntil && this.evadeBreak ) {
+                this.evadeBreak.active = false;
+            }
+            return;
         }
+
+        if ( ! this.threatNoticedAt ) {
+            this.threatNoticedAt = now;
+        }
+
+        if ( now - this.threatNoticedAt < this.defenceReactionMs ) {
+            return;
+        }
+
+        if ( now - this.lastDefenceAt < this.defenceCooldownMs ) {
+            return;
+        }
+
+        this.lastDefenceAt = now;
+
+        // Evade: break perpendicular to the approach so the seeker must yaw.
+        const nearest = this.nearestMissile( inbound );
+        if ( nearest && this.evadeBreak ) {
+            this.setEvadeBreakTarget( nearest );
+            this.evadeBreak.active = true;
+            if ( this.follow ) {
+                this.follow.active = false;
+            }
+            if ( this.pursue ) {
+                this.pursue.active = false;
+            }
+            this.evadeUntil = now + 1600;
+        }
+
+        // Decoy: same deploy path as the player; chance avoids perfect defence.
+        // Dev override via combatPorts.forceAiCountermeasures.
+        const forceDeploy = this.combatPorts
+            && typeof this.combatPorts.forceAiCountermeasures === 'function'
+            && this.combatPorts.forceAiCountermeasures();
+        if ( forceDeploy || Math.random() <= this.decoyDeployChance ) {
+            this.deployCountermeasure();
+        }
+    }
+
+    nearestMissile( missiles ) {
+        return nearestMissileTo( this.mesh, missiles );
+    }
+
+    /**
+     * Aim SeekBehavior at a point beside the craft relative to the inbound bearing.
+     */
+    setEvadeBreakTarget( missile ) {
+        if ( ! this.evadeBreak || ! missile ) {
+            return;
+        }
+        const mpos = ( missile.userData && missile.userData.object && missile.userData.object.position )
+            || missile.position;
+        const craft = this.mesh.position;
+        const ax = craft.x - mpos.x;
+        const az = craft.z - mpos.z;
+        const len = Math.hypot( ax, az ) || 1;
+        // Perpendicular in XZ (right-hand relative to approach).
+        let lx = -az / len;
+        let lz = ax / len;
+        // Prefer the side that continues the craft's current lateral bias.
+        if ( this.entity && this.entity.velocity ) {
+            const sideDot = this.entity.velocity.x * lx + this.entity.velocity.z * lz;
+            if ( sideDot < 0 ) {
+                lx = -lx;
+                lz = -lz;
+            }
+        }
+        const dist = this.evadeBreakDistance;
+        this.evadeBreak.target.set(
+            craft.x + lx * dist,
+            craft.y + 35,
+            craft.z + lz * dist
+        );
+    }
+
+    updateCombatSteering() {
+        const now = this.getCombatNow();
+        if ( now < this.evadeUntil ) {
+            // Refresh the break point against the live inbound while evading.
+            const inbound = this.getIncomingMissiles();
+            const nearest = this.nearestMissile( inbound );
+            if ( nearest && this.evadeBreak ) {
+                this.setEvadeBreakTarget( nearest );
+                this.evadeBreak.active = true;
+            }
+            return;
+        }
+
+        if ( this.evadeBreak ) {
+            this.evadeBreak.active = false;
+        }
+
+        const player = l.scenograph.actors && l.scenograph.actors.player;
+        const playerMesh = player && player.vehicle && player.vehicle.mesh;
+        const aggroActive = this.isAggroActive( now );
+        const pursueMesh = aggroActive ? this.aggroTargetMesh : playerMesh;
+
+        if ( ! pursueMesh ) {
+            if ( this.follow ) {
+                this.follow.active = true;
+            }
+            if ( this.pursue ) {
+                this.pursue.active = false;
+            }
+            this.setMinimapAlert( false );
+            return;
+        }
+
+        const pursueEntity = pursueMesh.userData.actor
+            && pursueMesh.userData.actor.entity;
+        if ( ! pursueEntity ) {
+            return;
+        }
+
+        this.ensurePursue( pursueEntity );
+
+        const canSee = this.entity.vision
+            && this.entity.vision.visible( pursueMesh.position ) === true;
+        // Aggro bypasses the vision cone so a shot from behind still draws a fight.
+        const shouldPursue = aggroActive || canSee;
 
         // @todo: v7 Figure out a way to signal this to happen without l. global object access
-        for (let actor in l.scenograph.actors.getAll()) {
-            if ( this.targets.size < l.scenograph.actors.size ) {
-                this.targets.set(actor.name, actor);
-                let pursue = new YUKA.PursuitBehavior( actor.vehicle.mesh.userData.actor.entity, 1 );
-                pursue.active = false;
-                this.entity.steering.add( pursue );
-            }
-
-            // @todo: v7 Figure out a way to signal this to happen without l. global object access
-            if ( this.entity.vision.visible( actor.vehicle.mesh.position ) === true ) {
-                this.pursue.active = true;
-                this.follow.active = false;
-
-                if ( this.marker )
-                    this.marker.style.stroke = 'rgb( 255, 0, 0 )';
-            } else {
-                this.pursue.active = false;
-                this.follow.active = true;
-
-                if ( this.marker )
-                    this.marker.style.stroke = 'rgb( 255, 255, 0 )';
-            }
+        if ( shouldPursue ) {
+            this.pursue.active = true;
+            this.follow.active = false;
+            this.setMinimapAlert( true );
         }
-
-
+        else {
+            this.pursue.active = false;
+            this.follow.active = true;
+            this.setMinimapAlert( false );
+        }
     }
 }

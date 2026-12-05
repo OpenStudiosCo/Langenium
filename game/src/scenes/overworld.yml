@@ -24,13 +24,51 @@ actors:
   - name: Pirate One
     model: raven
     class: pirate
+    # 4000 units outside Hangar 2 entrance (city + bay, outbound +Z).
     position:
-      x: -65000
-      y: -35000
-      z: 1500
+      x: -35000
+      y: 6100
+      z: -52380
     rotation:
       x: 0
-      y: -12.56
+      y: 0
+      z: 0
+  # Near cargo ship starts (path waypoints), offset so they do not sit on the route.
+  - name: Pirate Two
+    model: raven
+    class: pirate
+    # Near Capy One / Lambda City start.
+    position:
+      x: -33000
+      y: 400
+      z: -63000
+    rotation:
+      x: 0
+      y: 1.2
+      z: 0
+  - name: Pirate Three
+    model: raven
+    class: pirate
+    # Near Capy Two / Einstein Well start.
+    position:
+      x: 2500
+      y: 400
+      z: -68000
+    rotation:
+      x: 0
+      y: -0.8
+      z: 0
+  - name: Pirate Four
+    model: raven
+    class: pirate
+    # Near Capy Three / Newton Well start.
+    position:
+      x: -2500
+      y: 400
+      z: 68000
+    rotation:
+      x: 0
+      y: 2.4
       z: 0
 # Static Objects
 objects:

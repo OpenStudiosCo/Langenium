@@ -1,6 +1,6 @@
 /**
  * @name            GameLog
- * @description     Session feed for events and dialog; compact overlay shows events only
+ * @description     Session feed for events, combat and dialog; compact overlay is filterable
  * @namespace       l.ui.gameLog
  * @memberof        l.ui
  * @global
@@ -10,6 +10,18 @@ import { formatPower } from '#/game/src/items/langeniumCrystal';
 import { itemIconUrl } from '@/ui/item_icon.js';
 
 const MAX_ENTRIES = 10000;
+const COMPACT_FILTERS = [ 'all', 'events', 'combat' ];
+const FILTER_LABELS = {
+    all: 'All',
+    events: 'Events',
+    combat: 'Combat',
+};
+const FILTER_HINTS = {
+    all: 'Showing all',
+    events: 'Showing events',
+    combat: 'Showing combat',
+};
+const FILTER_HINT_MS = 1800;
 
 export default class GameLog {
 
@@ -17,21 +29,33 @@ export default class GameLog {
     nextId;
     compactRoot;
     compactFeed;
+    compactFilterButton;
+    compactViewHint;
+    viewHintTimer;
     fullRoot;
     fullBody;
     fullTabs;
     stickToBottom;
     activeTab;
+    compactFilter;
 
     constructor() {
         this.entries = [];
         this.nextId = 1;
         this.stickToBottom = true;
-        this.activeTab = 'events';
+        this.activeTab = 'all';
+        this.compactFilter = 'all';
+        this.viewHintTimer = 0;
 
         this.compactRoot = document.querySelector( '#game_log' );
         this.compactFeed = this.compactRoot
             ? this.compactRoot.querySelector( '[data-game-log="feed"]' )
+            : null;
+        this.compactFilterButton = this.compactRoot
+            ? this.compactRoot.querySelector( '[data-game-log="filter"]' )
+            : null;
+        this.compactViewHint = this.compactRoot
+            ? this.compactRoot.querySelector( '[data-game-log="view-hint"]' )
             : null;
         this.fullRoot = document.querySelector( '#game_log_full' );
         this.fullBody = this.fullRoot
@@ -43,6 +67,10 @@ export default class GameLog {
 
         if ( this.compactRoot ) {
             this.compactRoot.addEventListener( 'click', ( event ) => {
+                if ( event.target.closest( '[data-action="cycle-log-filter"]' ) ) {
+                    this.cycleCompactFilter();
+                    return;
+                }
                 if ( event.target.closest( '[data-action="open-game-log"]' ) ) {
                     this.openFull();
                 }
@@ -79,6 +107,8 @@ export default class GameLog {
             event.preventDefault();
             this.hideFull();
         } );
+
+        this.syncCompactFilterButton();
     }
 
     /**
@@ -105,20 +135,94 @@ export default class GameLog {
     }
 
     /**
-     * Plain gameplay event for the compact overlay and Events / All tabs.
+     * Normalise a plain string or `{ plain, parts }` rich entry.
+     *
+     * @param {string|{ plain: string, parts?: Array<{ text: string, emphasize?: boolean }> }} textOrEntry
+     * @returns {{ plain: string, parts: Array<{ text: string, emphasize?: boolean }>|null }|null}
      */
-    appendEvent( text ) {
-        const trimmed = ( text || '' ).toString().trim();
-        if ( ! trimmed ) {
+    normaliseLogEntry( textOrEntry ) {
+        let plain = '';
+        let parts = null;
+
+        if ( textOrEntry && typeof textOrEntry === 'object' ) {
+            plain = ( textOrEntry.plain || '' ).toString().trim();
+            parts = Array.isArray( textOrEntry.parts ) ? textOrEntry.parts : null;
+        }
+        else {
+            plain = ( textOrEntry || '' ).toString().trim();
+        }
+
+        if ( ! plain ) {
+            return null;
+        }
+
+        return { plain, parts };
+    }
+
+    /**
+     * Build a row from optional emphasis parts (actor names, item labels, etc.).
+     */
+    buildEmphasisedRow( row, plain, parts ) {
+        if ( ! parts || parts.length === 0 ) {
+            row.appendChild( document.createTextNode( plain ) );
+            return;
+        }
+        for ( let i = 0; i < parts.length; i++ ) {
+            const part = parts[ i ];
+            const text = part && part.text != null ? String( part.text ) : '';
+            if ( ! text ) {
+                continue;
+            }
+            if ( part.emphasize ) {
+                const strong = document.createElement( 'strong' );
+                strong.className = 'game_log_emphasis';
+                strong.textContent = text;
+                row.appendChild( strong );
+            }
+            else {
+                row.appendChild( document.createTextNode( text ) );
+            }
+        }
+    }
+
+    /**
+     * Plain gameplay event for the compact overlay and Events / All tabs.
+     *
+     * @param {string|{ plain: string, parts?: Array<{ text: string, emphasize?: boolean }> }} textOrEntry
+     */
+    appendEvent( textOrEntry ) {
+        const entry = this.normaliseLogEntry( textOrEntry );
+        if ( ! entry ) {
             return;
         }
 
         this.pushEntry( {
             channel: 'event',
-            kind: 'text',
-            plain: trimmed,
+            kind: entry.parts ? 'rich' : 'text',
+            plain: entry.plain,
             build: ( row ) => {
-                row.appendChild( document.createTextNode( trimmed ) );
+                this.buildEmphasisedRow( row, entry.plain, entry.parts );
+            },
+        } );
+    }
+
+    /**
+     * Combat feed — compact Combat / All filters and Combat / All popup tabs only.
+     *
+     * @param {string|{ plain: string, parts?: Array<{ text: string, emphasize?: boolean }> }} textOrEntry
+     */
+    appendCombat( textOrEntry ) {
+        const entry = this.normaliseLogEntry( textOrEntry );
+        if ( ! entry ) {
+            return;
+        }
+
+        this.pushEntry( {
+            channel: 'combat',
+            kind: entry.parts ? 'combat' : 'text',
+            plain: entry.plain,
+            build: ( row ) => {
+                this.buildEmphasisedRow( row, entry.plain, entry.parts );
             },
         } );
     }
@@ -195,7 +299,11 @@ export default class GameLog {
             return;
         }
         this.fullRoot.hidden = false;
-        this.setTab( this.activeTab || 'events' );
+        // Open on the compact filter when it maps to a popup tab.
+        const openTab = this.compactFilter === 'events' || this.compactFilter === 'combat'
+            ? this.compactFilter
+            : ( this.activeTab || 'all' );
+        this.setTab( openTab );
         const close = this.fullRoot.querySelector( '[data-action="close-game-log"]' );
         if ( close ) {
             close.focus();
@@ -214,7 +322,8 @@ export default class GameLog {
     }
 
     setTab( tab ) {
-        const next = tab === 'messages' || tab === 'all' ? tab : 'events';
+        const allowed = { all: true, events: true, combat: true, messages: true };
+        const next = allowed[ tab ] ? tab : 'all';
         this.activeTab = next;
 
         for ( const button of this.fullTabs ) {
@@ -224,6 +333,79 @@ export default class GameLog {
         }
 
         this.renderFull();
+    }
+
+    /**
+     * Cycle compact feed: All → Events → Combat → All.
+     */
+    cycleCompactFilter() {
+        const index = COMPACT_FILTERS.indexOf( this.compactFilter );
+        const next = COMPACT_FILTERS[ ( index + 1 ) % COMPACT_FILTERS.length ];
+        this.setCompactFilter( next, true );
+    }
+
+    setCompactFilter( filter, announce = false ) {
+        const next = COMPACT_FILTERS.includes( filter ) ? filter : 'all';
+        this.compactFilter = next;
+        this.syncCompactFilterButton();
+        this.renderCompact( true );
+        if ( announce ) {
+            this.announceCompactFilter();
+        }
+    }
+
+    syncCompactFilterButton() {
+        if ( ! this.compactFilterButton ) {
+            return;
+        }
+        const label = FILTER_LABELS[ this.compactFilter ] || 'All';
+        this.compactFilterButton.dataset.logFilter = this.compactFilter;
+        this.compactFilterButton.title = label;
+        this.compactFilterButton.setAttribute(
+            'aria-label',
+            'Log filter: ' + label + '. Click to cycle'
+        );
+
+        const icons = this.compactFilterButton.querySelectorAll( '[data-log-filter-icon]' );
+        for ( const icon of icons ) {
+            const match = icon.dataset.logFilterIcon === this.compactFilter;
+            icon.hidden = ! match;
+        }
+    }
+
+    /**
+     * Brief on-feed notice when the compact filter changes (not a session log entry).
+     */
+    announceCompactFilter() {
+        if ( ! this.compactViewHint ) {
+            return;
+        }
+        const hint = FILTER_HINTS[ this.compactFilter ] || 'Showing all';
+        this.compactViewHint.textContent = hint;
+        this.compactViewHint.hidden = false;
+        this.compactViewHint.classList.remove( 'is-fading' );
+
+        if ( this.viewHintTimer ) {
+            clearTimeout( this.viewHintTimer );
+        }
+        this.viewHintTimer = setTimeout( () => {
+            this.compactViewHint.classList.add( 'is-fading' );
+            this.viewHintTimer = setTimeout( () => {
+                this.compactViewHint.hidden = true;
+                this.compactViewHint.classList.remove( 'is-fading' );
+                this.viewHintTimer = 0;
+            }, 280 );
+        }, FILTER_HINT_MS );
+    }
+
+    matchesCompactFilter( entry ) {
+        if ( this.compactFilter === 'events' ) {
+            return entry.channel === 'event';
+        }
+        if ( this.compactFilter === 'combat' ) {
+            return entry.channel === 'combat';
+        }
+        return entry.channel === 'event' || entry.channel === 'combat';
     }
 
     /**
@@ -246,6 +428,17 @@ export default class GameLog {
         this.entries = [];
         this.nextId = 1;
         this.stickToBottom = true;
+        this.compactFilter = 'all';
+        this.activeTab = 'all';
+        if ( this.viewHintTimer ) {
+            clearTimeout( this.viewHintTimer );
+            this.viewHintTimer = 0;
+        }
+        if ( this.compactViewHint ) {
+            this.compactViewHint.hidden = true;
+            this.compactViewHint.classList.remove( 'is-fading' );
+        }
+        this.syncCompactFilterButton();
 
         if ( this.compactFeed ) {
             this.compactFeed.textContent = '';
@@ -258,9 +451,17 @@ export default class GameLog {
     }
 
     pushEntry( spec ) {
+        let channel = 'event';
+        if ( spec.channel === 'message' ) {
+            channel = 'message';
+        }
+        else if ( spec.channel === 'combat' ) {
+            channel = 'combat';
+        }
+
         const entry = {
             id: this.nextId++,
-            channel: spec.channel === 'message' ? 'message' : 'event',
+            channel,
             kind: spec.kind,
             plain: spec.plain,
             build: spec.build,
@@ -277,7 +478,7 @@ export default class GameLog {
             return;
         }
 
-        if ( entry.channel === 'event' ) {
+        if ( this.matchesCompactFilter( entry ) ) {
             this.appendRow( this.compactFeed, entry, true );
         }
         if ( this.isFullOpen() && this.matchesTab( entry, this.activeTab ) ) {
@@ -293,6 +494,10 @@ export default class GameLog {
         if ( tab === 'messages' ) {
             return entry.channel === 'message';
         }
+        if ( tab === 'combat' ) {
+            return entry.channel === 'combat';
+        }
+        // Events is session events only — combat has its own tab.
         return entry.channel === 'event';
     }
 
@@ -303,7 +508,7 @@ export default class GameLog {
         const pin = force || this.stickToBottom;
         this.compactFeed.textContent = '';
         for ( const entry of this.entries ) {
-            if ( entry.channel !== 'event' ) {
+            if ( ! this.matchesCompactFilter( entry ) ) {
                 continue;
             }
             this.appendRow( this.compactFeed, entry, false );

@@ -1,6 +1,6 @@
 /***
  * @name            Scanners
- * @description     Draws shapes that track the players scanners.
+ * @description     Presentation overlay for the shared game scanners subsystem (does not mutate world state).
  * @namespace       l.scenograph.overlays.scanners
  * @memberof        l.scenograph.overlays
  * @global
@@ -10,6 +10,7 @@
  * Internal libs and helpers.
  */
 import l from '@/helpers/l.js';
+import { getWaterSurfaceY } from '@/helpers/combat.js';
 
 /**
  * Vendor libs and base class.
@@ -28,7 +29,8 @@ export default class Scanners {
         this.item_template = document.getElementById( 'overlays_scanner_target' ).innerHTML;
 
         this.trackedObjects = {};
-
+        this.frustum = new THREE.Frustum();
+        this._frustumMatrix = new THREE.Matrix4();
     }
 
     /**
@@ -62,9 +64,43 @@ export default class Scanners {
      * @global
      * @note All references within this method should be globally accessible.
      */
+    getWaterSurfaceY() {
+        return getWaterSurfaceY();
+    }
+
+    /**
+     * World point used for HUD projection. Ocean wells are marked at the
+     * water surface rather than their submerged shaft origin.
+     */
+    getOverlayWorldPoint( object, out ) {
+        if (
+            object
+            && object.userData
+            && object.userData.objectClass === 'extractors'
+        ) {
+            out.set(
+                object.position.x,
+                this.getWaterSurfaceY(),
+                object.position.z
+            );
+            return out;
+        }
+
+        object.getWorldPosition( out );
+        return out;
+    }
+
+    /**
+     * Camera frustum for this animation frame (shared with missile warnings).
+     */
+    getFrameFrustum() {
+        return this.frustum;
+    }
+
     getScreenCoordinates ( object, frustum ) {
         const vector = new THREE.Vector3();
-        object.getWorldPosition(vector);
+        l.scenograph.overlays.scanners.getOverlayWorldPoint( object, vector );
+        const inView = frustum.containsPoint( vector );
         vector.project(l.scenograph.cameras.active);
 
         let x = (vector.x * 0.5 + 0.5) * l.scenograph.width;
@@ -86,7 +122,7 @@ export default class Scanners {
             y = l.scenograph.height - l.scenograph.overlays.scanners.offset;
         }
 
-        if (!frustum.containsPoint(object.position)) {
+        if ( ! inView ) {
 
             let diffX = (l.scenograph.width / 2) - x ;
             let diffZ = (l.scenograph.height / 2) - y ;
@@ -125,19 +161,51 @@ export default class Scanners {
      * @note All references within this method should be globally accessible.
     **/
     animate( delta ) {
-        
-        const frustum = new THREE.Frustum()
-        const matrix = new THREE.Matrix4().multiplyMatrices(l.scenograph.cameras.active.projectionMatrix, l.scenograph.cameras.active.matrixWorldInverse)
-        frustum.setFromProjectionMatrix(matrix)        
+        const scanners = l.scenograph.overlays.scanners;
+        scanners._frustumMatrix.multiplyMatrices(
+            l.scenograph.cameras.active.projectionMatrix,
+            l.scenograph.cameras.active.matrixWorldInverse
+        );
+        scanners.frustum.setFromProjectionMatrix( scanners._frustumMatrix );
         l.scenograph.cameras.active.updateProjectionMatrix();
 
+        const frustum = scanners.frustum;
+
         // Use the players scanners to update the overlays.
-        l.scenograph.actors.player.vehicle.mesh.userData.actor.scanners.targets.forEach( target => l.scenograph.overlays.scanners.animateTarget( delta, target, frustum ) );
+        l.scenograph.actors.player.vehicle.mesh.userData.actor.scanners.targets.forEach( target => scanners.animateTarget( delta, target, frustum ) );
 
-        l.scenograph.overlays.scanners.removeOldTargets();
+        scanners.removeOldTargets();
 
-        l.scenograph.overlays.scanners.toggleRespawningTargets();
+        scanners.toggleRespawningTargets();
 
+        scanners.syncVisualLockMarker( frustum );
+
+    }
+
+    /**
+     * Screen-space reticle for camera visual lock (distinct from weapons-target brackets).
+     */
+    syncVisualLockMarker( frustum ) {
+        const marker = document.querySelector( '#game_overlay #visual_lock_marker' );
+        if ( ! marker ) {
+            return;
+        }
+
+        const player = l.scenograph.actors && l.scenograph.actors.player;
+        const mesh = player && player.visualLockTarget;
+        const sensorsOpen = l.scenograph.overlays
+            && l.scenograph.overlays.sensors
+            && l.scenograph.overlays.sensors.open;
+
+        if ( ! mesh || sensorsOpen ) {
+            marker.hidden = true;
+            return;
+        }
+
+        const [ x, y ] = l.scenograph.overlays.scanners.getScreenCoordinates( mesh, frustum );
+        marker.hidden = false;
+        marker.style.left = `${x}px`;
+        marker.style.top = `${y}px`;
     }
 
     /**

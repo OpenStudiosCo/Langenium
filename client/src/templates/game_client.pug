@@ -41,12 +41,16 @@ html(lang='en')
             #axis_orbit(hidden)
                 .axis_orbit_canvas(data-axis-orbit-canvas)
                 button.axis_orbit_reset.window_action(type='button' data-action='reset-orbit' aria-label='Recentre camera') Recentre
+                button.axis_orbit_release.window_action(type='button' data-action='release-visual-lock' aria-label='Release visual lock' hidden) Release target
             button#fullscreen_toggle.window_action(type='button' aria-label='Enter full screen' hidden)
                 span.fullscreen_icon.enter(aria-hidden='true')
                     include ../assets/ui/fullscreen-enter.svg
                 span.fullscreen_icon.exit(aria-hidden='true')
                     include ../assets/ui/fullscreen-exit.svg
             #scanner_targets
+            #missile_warnings
+            #visual_lock_marker(hidden aria-hidden='true')
+            include ./partials/overlays/sensors.pug
         #templates
             script#scene_overview_table(type='html_template_in_a_script_tag')
                 include ./partials/ui/menus/scene_overview-table.pug
@@ -54,10 +58,14 @@ html(lang='en')
                 include ./partials/ui/menus/scene_overview-row.pug
             template#overlays_scanner_target
                 include ./partials/overlays/scanner-target.pug
+            template#overlays_missile_warning
+                include ./partials/overlays/missile_warning.pug
             template#map_icons
                 include ./partials/overlays/map-icons.pug
             template#hud_shell
                 include ./partials/overlays/hud.pug
+            template#hud_locked_target
+                include ./partials/overlays/hud_locked_target.pug
             template#inventory_button_contents
                 include ./partials/ui/inventory_button.pug
             template#save_slot

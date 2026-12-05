@@ -13,14 +13,20 @@ import l from '@/helpers/l.js';
 import AxisOrbit from '@/scenograph/overlays/axis_orbit.js';
 import HeadsUpDisplay from '@/scenograph/overlays/heads-up-display.js';
 import Map from '@/scenograph/overlays/map.js';
+import MissileWarnings from '@/scenograph/overlays/missile_warnings.js';
 import Scanners from '@/scenograph/overlays/scanners.js';
+import Sensors from '@/scenograph/overlays/sensors.js';
 
 export default class Overlays {
     axis_orbit;
 
     hud;
 
+    missile_warnings;
+
     scanners;
+
+    sensors;
 
     constructor() {}
 
@@ -43,11 +49,15 @@ export default class Overlays {
     }
 
     activate() {
-        // Heads Up Display (HUD).
+        // Heads Up Display (HUD): spatial/toast on rAF; meters on UI timer.
         l.scenograph.overlays.hud = new HeadsUpDisplay();
         l.current_scene.animation_queue.push(
             l.scenograph.overlays.hud.animate
         );
+        l.ui.update_queue.push( {
+            callback: 'l.scenograph.overlays.hud.updateInstruments',
+            data: []
+        } );
 
         // Mini Map.
         l.scenograph.overlays.map = new Map();
@@ -58,11 +68,24 @@ export default class Overlays {
         // Axis orbit control under the minimap (flight and hangar).
         this.ensureAxisOrbit( true );
 
+        // Modal 3D sensors overlay (opened from the minimap).
+        l.scenograph.overlays.sensors = new Sensors();
+        l.current_scene.animation_queue.push(
+            l.scenograph.overlays.sensors.animate
+        );
+
         // Scanners.
         l.scenograph.overlays.scanners = new Scanners();
         l.current_scene.animation_queue.push(
             l.scenograph.overlays.scanners.animate
         );
+
+        // Inbound missile warning squares.
+        l.scenograph.overlays.missile_warnings = new MissileWarnings();
+        l.current_scene.animation_queue.push(
+            l.scenograph.overlays.missile_warnings.animate
+        );
+
         l.ui.update_queue.push( {
             callback: 'l.scenograph.controls.touch.weapons.update',
             data: []
@@ -96,12 +119,36 @@ export default class Overlays {
             this.axis_orbit = false;
         }
 
+        if ( this.sensors ) {
+            drop.add( this.sensors.animate );
+            this.sensors.dispose();
+            this.sensors = false;
+        }
+
         if ( this.scanners ) {
             drop.add( this.scanners.animate );
             if ( this.scanners.container ) {
                 this.scanners.container.innerHTML = '';
             }
             this.scanners = false;
+        }
+
+        if ( this.missile_warnings ) {
+            drop.add( this.missile_warnings.animate );
+            if ( this.missile_warnings.container ) {
+                this.missile_warnings.container.innerHTML = '';
+            }
+            this.missile_warnings = false;
+        }
+
+        const lockMarker = document.querySelector( '#game_overlay #visual_lock_marker' );
+        if ( lockMarker ) {
+            lockMarker.hidden = true;
+        }
+
+        const player = l.scenograph.actors && l.scenograph.actors.player;
+        if ( player && typeof player.clearVisualLock === 'function' ) {
+            player.clearVisualLock();
         }
 
         if ( drop.size ) {
@@ -113,6 +160,8 @@ export default class Overlays {
         if ( l.ui && l.ui.update_queue ) {
             l.ui.update_queue = l.ui.update_queue.filter(
                 item => item.callback !== 'l.scenograph.controls.touch.weapons.update'
+                    && item.callback !== 'l.scenograph.overlays.hud.updateInstruments'
+                    && item.callback !== 'l.scenograph.overlays.sensors.refreshContactsTable'
             );
         }
     }

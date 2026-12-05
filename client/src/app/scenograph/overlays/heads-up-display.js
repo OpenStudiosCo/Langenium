@@ -14,6 +14,21 @@ import {
     chargedUnitCount,
     findDrainSlot,
 } from '#/game/src/items/langeniumCrystal';
+import {
+    clearHullMeter,
+    syncHullMeter,
+} from '@/scenograph/overlays/hull_integrity.js';
+import {
+    contactDisplayName,
+    formatCombatDistance,
+    getPlayerMesh,
+    getPlayerShip,
+    isHostileLockable,
+} from '@/helpers/combat.js';
+import { missilesTargetingCached } from '#/game/src/combat/threats';
+import { drainCombatEvents } from '#/game/src/combat/events';
+import { combatantDisplayName } from '#/game/src/objects/naming';
+import { appendCombatEventsToLog } from '@/ui/combat_log.js';
 
 /**
  * Vendor libs and base class.
@@ -33,6 +48,8 @@ export default class HeadsUpDisplay {
         this.portraitMode = l.scenograph.cameras.player.aspect < 0.88;
         this.compactMode = false;
         this.afterburnerTrayOpen = false;
+        this.previousPlayerHitPoints = null;
+        this.lockedTargetHitPoints = {};
 
         // Clone the Pug shell only while flight overlays are active.
         // deactivate() clears #hud, matching the previous createElement lifecycle.
@@ -47,8 +64,33 @@ export default class HeadsUpDisplay {
         this.headingElement = this.container.querySelector( '#hud-head' );
         this.elevationElement = this.container.querySelector( '#hud-elev' );
 
+        this.lockedTargetsElement = this.container.querySelector( '#hud-locked-targets' );
+        const lockedTargetTemplate = document.querySelector( '#templates #hud_locked_target' );
+        this.lockedTargetTemplate = lockedTargetTemplate
+            ? lockedTargetTemplate.content.firstElementChild
+            : null;
+
+        if ( this.lockedTargetsElement ) {
+            this.lockedTargetsElement.addEventListener( 'click', ( event ) => {
+                this.onLockedTargetClick( event );
+            } );
+        }
+
+        this.missileWarningElement = this.container.querySelector( '#hud-missile-warning' );
+        this.combatFeedbackElement = this.container.querySelector( '#hud-combat-feedback' );
+        this.combatFeedbackUntil = 0;
+        this.combatFeedbackPriority = 0;
+        this.countermeasuresElement = this.container.querySelector( '#hud-countermeasures' );
+        this.cmChargesElement = this.countermeasuresElement
+            ? this.countermeasuresElement.querySelector( '.cm-charges' )
+            : null;
+        this.cmCooldownElement = this.countermeasuresElement
+            ? this.countermeasuresElement.querySelector( '.cm-cooldown' )
+            : null;
+
         this.capacitorPanel = this.container.querySelector( '#hud-capacitor-panel' );
         this.capacitorElement = this.capacitorPanel.querySelector( '#hud-capacitor' );
+        this.hullRow = this.capacitorElement.querySelector( '.fuel-row.hull' );
         this.capRow = this.capacitorElement.querySelector( '.fuel-row.cap' );
         this.pwrRow = this.capacitorElement.querySelector( '.fuel-row.pwr' );
         this.capacitorSegments = this.capRow.querySelectorAll( '.seg' );
@@ -199,6 +241,75 @@ export default class HeadsUpDisplay {
             this.afterburnerTrayOpen = false;
             this.afterburnerControls.setAttribute( 'aria-expanded', 'true' );
         }
+
+        this.syncLockedTargetsLayout();
+    }
+
+    /**
+     * Compact layouts: park the combat strip below map / capacitor / Recentre
+     * using measured boxes so it never sits underneath the capacitor card.
+     */
+    syncLockedTargetsLayout() {
+        const strip = this.lockedTargetsElement;
+        if ( ! strip ) {
+            return;
+        }
+
+        if ( ! this.compactMode ) {
+            strip.style.top = '';
+            strip.style.left = '';
+            strip.style.right = '';
+            strip.style.transform = '';
+            strip.style.maxWidth = '';
+            strip.style.zIndex = '';
+            return;
+        }
+
+        const hudRect = this.container.getBoundingClientRect();
+        let clearBottom = 0;
+
+        const pushBottom = ( element ) => {
+            if ( ! element ) {
+                return;
+            }
+            const style = window.getComputedStyle( element );
+            if ( style.display === 'none' || style.visibility === 'hidden' ) {
+                return;
+            }
+            const rect = element.getBoundingClientRect();
+            if ( rect.height <= 0 || rect.width <= 0 ) {
+                return;
+            }
+            clearBottom = Math.max( clearBottom, rect.bottom - hudRect.top );
+        };
+
+        pushBottom( this.capacitorElement );
+        pushBottom( document.querySelector( '#game_overlay #map' ) );
+        pushBottom( document.querySelector( '#game_overlay #axis_orbit' ) );
+
+        // Fallback if nothing measured yet (first frame before layout).
+        if ( clearBottom < 48 ) {
+            clearBottom = this.portraitMode ? 180 : 140;
+        }
+
+        // Right edge matches the capacitor card (same inset from the screen edge).
+        let rightInset = 12;
+        if ( this.capacitorElement ) {
+            const capStyle = window.getComputedStyle( this.capacitorElement );
+            if ( capStyle.display !== 'none' && capStyle.visibility !== 'hidden' ) {
+                const capRect = this.capacitorElement.getBoundingClientRect();
+                if ( capRect.width > 0 ) {
+                    rightInset = Math.max( 0, hudRect.right - capRect.right );
+                }
+            }
+        }
+
+        strip.style.top = Math.ceil( clearBottom + 10 ) + 'px';
+        strip.style.left = 'auto';
+        strip.style.right = Math.round( rightInset ) + 'px';
+        strip.style.transform = 'none';
+        strip.style.maxWidth = 'min(20rem, calc(100dvw - 1.5rem))';
+        strip.style.zIndex = '6';
     }
 
     bindAfterburnerControls() {
@@ -290,16 +401,186 @@ export default class HeadsUpDisplay {
     }
 
     getPlayerShip() {
-        if (
-            ! l.scenograph.actors
-            || ! l.scenograph.actors.player
-            || ! l.scenograph.actors.player.vehicle
-            || ! l.scenograph.actors.player.vehicle.mesh
-            || ! l.scenograph.actors.player.vehicle.mesh.userData.object
-        ) {
-            return false;
+        return getPlayerShip() || false;
+    }
+
+    getPlayerMesh() {
+        return getPlayerMesh();
+    }
+
+    /**
+     * Locked hostiles currently held by the player scanners.
+     */
+    getLockedHostileTargets() {
+        const playerMesh = this.getPlayerMesh();
+        const scanners = playerMesh
+            && playerMesh.userData.actor
+            && playerMesh.userData.actor.scanners;
+        const targets = scanners && scanners.targets ? scanners.targets : [];
+        const locked = [];
+
+        for ( let i = 0; i < targets.length; i++ ) {
+            const target = targets[ i ];
+            if ( ! target || ! target.locked || ! target.mesh ) {
+                continue;
+            }
+            if ( ! isHostileLockable( target.mesh, playerMesh ) ) {
+                continue;
+            }
+            locked.push( target );
         }
-        return l.scenograph.actors.player.vehicle.mesh.userData.object;
+
+        return locked;
+    }
+
+    formatTargetDistance( meters ) {
+        return formatCombatDistance( meters );
+    }
+
+    targetDisplayName( mesh ) {
+        return contactDisplayName( mesh );
+    }
+
+    ensureLockedTargetCard( uuid ) {
+        let card = this.lockedTargetsElement.querySelector(
+            '.hud-locked-target[data-uuid="' + uuid + '"]'
+        );
+        if ( card ) {
+            return card;
+        }
+        if ( ! this.lockedTargetTemplate ) {
+            return null;
+        }
+
+        card = this.lockedTargetTemplate.cloneNode( true );
+        card.dataset.uuid = uuid;
+        this.lockedTargetsElement.appendChild( card );
+        return card;
+    }
+
+    /**
+     * Combat-strip Lock on → camera visual lock (not the weapons-system target).
+     */
+    onLockedTargetClick( event ) {
+        const button = event.target.closest( '[data-action="visual-lock"]' );
+        if ( ! button ) {
+            return;
+        }
+
+        event.preventDefault();
+        event.stopPropagation();
+
+        const card = button.closest( '.hud-locked-target' );
+        const uuid = card && card.dataset.uuid;
+        if ( ! uuid ) {
+            return;
+        }
+
+        const player = l.scenograph.actors && l.scenograph.actors.player;
+        if ( ! player || typeof player.setVisualLock !== 'function' ) {
+            return;
+        }
+
+        // Toggle off if this card is already the visual lock.
+        if (
+            player.visualLockTarget
+            && player.visualLockTarget.uuid === uuid
+        ) {
+            player.clearVisualLock();
+            return;
+        }
+
+        const locked = this.getLockedHostileTargets();
+        for ( let i = 0; i < locked.length; i++ ) {
+            if ( locked[ i ].mesh && locked[ i ].mesh.uuid === uuid ) {
+                player.setVisualLock( locked[ i ].mesh );
+                return;
+            }
+        }
+    }
+
+    /**
+     * Reconcile the locked-target strip with live scanner locks.
+     */
+    syncLockedTargets() {
+        let hud = this;
+        if ( ! hud.lockedTargetsElement ) {
+            return;
+        }
+
+        let playerMesh = hud.getPlayerMesh();
+        let locked = hud.getLockedHostileTargets();
+        let seen = {};
+        let i = 0;
+        let target = null;
+        let uuid = null;
+        let card = null;
+        let object = null;
+        let distance = 0;
+        let nameElement = null;
+        let distanceElement = null;
+        let lockButton = null;
+        let meter = null;
+        let previous = null;
+        let stale = null;
+        let player = l.scenograph.actors && l.scenograph.actors.player;
+        let visualLockUuid = player && player.visualLockTarget
+            ? player.visualLockTarget.uuid
+            : null;
+
+        for ( i = 0; i < locked.length; i++ ) {
+            target = locked[ i ];
+            uuid = target.mesh.uuid;
+            seen[ uuid ] = true;
+            card = hud.ensureLockedTargetCard( uuid );
+            if ( ! card ) {
+                continue;
+            }
+
+            object = target.mesh.userData.object;
+            nameElement = card.querySelector( '.name' );
+            distanceElement = card.querySelector( '.distance' );
+            lockButton = card.querySelector( '[data-action="visual-lock"]' );
+            meter = card.querySelector( '.hull-meter' );
+
+            if ( nameElement ) {
+                nameElement.textContent = hud.targetDisplayName( target.mesh );
+            }
+
+            if ( distanceElement && playerMesh ) {
+                distance = target.mesh.position.distanceTo( playerMesh.position );
+                distanceElement.textContent = hud.formatTargetDistance( distance );
+            }
+
+            if ( lockButton ) {
+                const isActive = visualLockUuid === uuid;
+                lockButton.classList.toggle( 'is-active', isActive );
+                lockButton.setAttribute( 'aria-pressed', isActive ? 'true' : 'false' );
+                lockButton.setAttribute(
+                    'aria-label',
+                    isActive ? 'Release visual lock' : 'Lock camera on target'
+                );
+            }
+
+            previous = hud.lockedTargetHitPoints[ uuid ];
+            hud.lockedTargetHitPoints[ uuid ] = syncHullMeter( meter, object, previous );
+        }
+
+        stale = hud.lockedTargetsElement.querySelectorAll( '.hud-locked-target' );
+        for ( i = 0; i < stale.length; i++ ) {
+            card = stale[ i ];
+            uuid = card.dataset.uuid;
+            if ( seen[ uuid ] ) {
+                continue;
+            }
+            meter = card.querySelector( '.hull-meter' );
+            clearHullMeter( meter );
+            delete hud.lockedTargetHitPoints[ uuid ];
+            card.remove();
+        }
+
+        hud.lockedTargetsElement.hidden = locked.length === 0;
+        hud.syncLockedTargetsLayout();
     }
 
     // Map pointer position around the dial to a 0..1 threshold (snapped to segments).
@@ -351,19 +632,43 @@ export default class HeadsUpDisplay {
      * @note All references within this method should be globally accessible.
     **/
     animate() {
+        const hud = l.scenograph.overlays.hud;
+        if ( ! hud ) {
+            return;
+        }
 
-        l.scenograph.overlays.hud.syncCompactLayout();
+        hud.syncCompactLayout();
 
-        let ship = l.scenograph.overlays.hud.getPlayerShip();
+        const now = ( l.current_scene && l.current_scene.stats )
+            ? l.current_scene.stats.currentTime
+            : Date.now();
+        hud.consumeCombatEvents( now );
+        hud.syncInboundWarning( now );
+    }
+
+    /**
+     * UI-timer instruments: speeds, hull meters, locked strip, CM charges, capacitor.
+     *
+     * @method updateInstruments
+     * @memberof HeadsUpDisplay
+     * @global
+     */
+    updateInstruments() {
+        const hud = l.scenograph.overlays.hud;
+        if ( ! hud ) {
+            return;
+        }
+
+        const ship = hud.getPlayerShip();
         if ( ! ship ) {
             return;
         }
 
-        let aspd = -l.scenograph.overlays.hud.frameToSecond( ship.airSpeed );
-        l.scenograph.overlays.hud.aspdElement.innerHTML = `AIRSPEED: ${aspd}km/h`;
+        let aspd = -hud.frameToSecond( ship.airSpeed );
+        hud.aspdElement.innerHTML = `AIRSPEED: ${aspd}km/h`;
 
-        let vspd = l.scenograph.overlays.hud.frameToSecond( ship.verticalSpeed );
-        l.scenograph.overlays.hud.vspdElement.innerHTML = `VERT. SPD: ${vspd}km/h`;
+        let vspd = hud.frameToSecond( ship.verticalSpeed );
+        hud.vspdElement.innerHTML = `VERT. SPD: ${vspd}km/h`;
 
         let heading = THREE.MathUtils.radToDeg( l.scenograph.actors.player.vehicle.mesh.rotation.y );
         heading = heading % 360;
@@ -371,12 +676,19 @@ export default class HeadsUpDisplay {
             heading += 360;
         }
         heading = Math.round( 360 - heading );
-        l.scenograph.overlays.hud.headingElement.innerHTML = `HEADING: ${heading}°`;
+        hud.headingElement.innerHTML = `HEADING: ${heading}°`;
 
         let elevation = Math.round( l.scenograph.actors.player.vehicle.mesh.position.y * 100 ) / 100;
-        l.scenograph.overlays.hud.elevationElement.innerHTML = `ELEVATION: ${elevation}m`;
+        hud.elevationElement.innerHTML = `ELEVATION: ${elevation}m`;
 
-        let hud = l.scenograph.overlays.hud;
+        hud.previousPlayerHitPoints = syncHullMeter(
+            hud.hullRow,
+            ship,
+            hud.previousPlayerHitPoints
+        );
+        hud.syncLockedTargets();
+        hud.syncCountermeasureStatus();
+
         let charge = Math.max( 0, Math.min( 1, ship.capacitor ) );
         let chargePct = Math.round( charge * 100 );
         let lit = Math.round( charge * CAPACITOR_SEGMENTS );
@@ -444,6 +756,172 @@ export default class HeadsUpDisplay {
         }
         hud.afterburnerLamp.classList.toggle( 'on', afterburning );
         hud.syncAfterburnerControls( ship );
+    }
+
+    /**
+     * Show a short combat toast. Higher priority replaces lower.
+     * Priorities: diverted(3) > intercepted(2) > deployed(1)
+     */
+    showCombatFeedback( message, priority, durationMs, now ) {
+        if ( ! this.combatFeedbackElement ) {
+            return;
+        }
+        if ( now < this.combatFeedbackUntil && priority < this.combatFeedbackPriority ) {
+            return;
+        }
+        this.combatFeedbackElement.textContent = message;
+        this.combatFeedbackElement.hidden = false;
+        this.combatFeedbackElement.dataset.kind = message;
+        this.combatFeedbackUntil = now + durationMs;
+        this.combatFeedbackPriority = priority;
+    }
+
+    /**
+     * True when a combat event name refers to the local player craft.
+     */
+    isLocalPlayerCombatName( name ) {
+        if ( ! name ) {
+            return false;
+        }
+        return combatantDisplayName( this.getPlayerMesh() ) === String( name );
+    }
+
+    /**
+     * HUD toasts are player-facing; the combat log still records every event.
+     */
+    eventConcernsLocalPlayer( event ) {
+        const payload = event && event.payload ? event.payload : {};
+        if ( event.type === 'countermeasure_deployed' ) {
+            return this.isLocalPlayerCombatName( payload.ownerName );
+        }
+        if ( event.type === 'missile_diverted' || event.type === 'decoy_intercepted' ) {
+            return this.isLocalPlayerCombatName( payload.attackerName )
+                || this.isLocalPlayerCombatName( payload.defenderName );
+        }
+        return false;
+    }
+
+    consumeCombatEvents( now ) {
+        const events = drainCombatEvents();
+        appendCombatEventsToLog( events );
+
+        if (
+            events.length > 0
+            && l.config
+            && l.config.settings
+            && l.config.settings.debugCombat
+        ) {
+            console.debug( '[combat:events]', events.map( ( event ) => ( {
+                type: event.type,
+                payload: event.payload,
+            } ) ) );
+        }
+
+        for ( let i = 0; i < events.length; i++ ) {
+            const event = events[ i ];
+            if ( ! this.eventConcernsLocalPlayer( event ) ) {
+                continue;
+            }
+            if ( event.type === 'missile_diverted' ) {
+                this.showCombatFeedback( 'MISSILE DIVERTED', 3, 1800, now );
+            }
+            else if ( event.type === 'decoy_intercepted' ) {
+                this.showCombatFeedback( 'DECOY HIT', 2, 1400, now );
+            }
+            else if ( event.type === 'countermeasure_deployed' ) {
+                const diverted = event.payload && event.payload.diverted
+                    ? Number( event.payload.diverted )
+                    : 0;
+                // Only announce deploy when nothing was diverted — otherwise DIVERTED wins.
+                if ( diverted <= 0 ) {
+                    this.showCombatFeedback( 'COUNTERMEASURE DEPLOYED', 1, 1200, now );
+                }
+            }
+        }
+
+        if ( this.combatFeedbackElement && now >= this.combatFeedbackUntil ) {
+            this.combatFeedbackElement.hidden = true;
+            this.combatFeedbackPriority = 0;
+        }
+    }
+
+    /**
+     * Inbound banner on the animation loop (time-sensitive).
+     */
+    syncInboundWarning( now ) {
+        const playerMesh = this.getPlayerMesh();
+        const active = ( l.scenograph.objects
+            && l.scenograph.objects.projectiles
+            && l.scenograph.objects.projectiles.missile
+            && l.scenograph.objects.projectiles.missile.active )
+            ? l.scenograph.objects.projectiles.missile.active
+            : [];
+        const inbound = missilesTargetingCached( playerMesh, active, now );
+
+        if ( this.missileWarningElement ) {
+            this.missileWarningElement.hidden = inbound.length === 0;
+            this.missileWarningElement.classList.toggle( 'active', inbound.length > 0 );
+        }
+
+        if (
+            l.config
+            && l.config.settings
+            && l.config.settings.debugCombat
+            && inbound.length > 0
+        ) {
+            const sample = inbound[ 0 ].userData.object;
+            if ( sample && ( ! this._lastCombatDebugAt || now - this._lastCombatDebugAt > 500 ) ) {
+                this._lastCombatDebugAt = now;
+                const seek = sample.getSeekPosition && sample.getSeekPosition();
+                console.debug( '[combat]', {
+                    inbound: inbound.length,
+                    divertedAt: sample.divertedAt || 0,
+                    reacquiredAt: sample.reacquiredAt || 0,
+                    decoy: sample.decoy ? sample.decoy.id : null,
+                    seekMesh: sample.getSeekMesh ? sample.getSeekMesh() : null,
+                    seek: seek,
+                    speed: sample.speed,
+                    rangeToSeek: seek ? Math.hypot(
+                        seek.x - sample.position.x,
+                        seek.y - sample.position.y,
+                        seek.z - sample.position.z
+                    ) : null,
+                } );
+            }
+        }
+    }
+
+    /**
+     * Countermeasure charge / cooldown readout (UI timer).
+     */
+    syncCountermeasureStatus() {
+        const playerMesh = this.getPlayerMesh();
+        const actor = playerMesh && playerMesh.userData && playerMesh.userData.actor;
+        if ( ! this.countermeasuresElement || ! actor || ! actor.countermeasures ) {
+            return;
+        }
+
+        const now = ( l.current_scene && l.current_scene.stats )
+            ? l.current_scene.stats.currentTime
+            : Date.now();
+        const cm = actor.countermeasures;
+        if ( this.cmChargesElement ) {
+            this.cmChargesElement.textContent = String( cm.charges );
+        }
+
+        const remaining = cm.cooldownRemaining( now );
+        const cooling = remaining > 0;
+        this.countermeasuresElement.classList.toggle( 'empty', cm.charges <= 0 );
+        this.countermeasuresElement.classList.toggle( 'cooling', cooling );
+        if ( this.cmCooldownElement ) {
+            if ( cooling ) {
+                const ratio = Math.max( 0, Math.min( 1, remaining / cm.config.cooldownMs ) );
+                this.cmCooldownElement.style.transform = 'scaleX(' + ratio + ')';
+            }
+            else {
+                this.cmCooldownElement.style.transform = 'scaleX(0)';
+            }
+        }
     }
 
     /**

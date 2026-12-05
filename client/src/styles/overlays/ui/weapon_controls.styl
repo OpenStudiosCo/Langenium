@@ -9,7 +9,8 @@
         font-size: 0.7rem;
     }
 
-    button {
+    button.attack-button,
+    button:not(.countermeasure-button) {
         width: 112px;
         height: 112px;
         background: radial-gradient(rgba(218, 225, 230, 0.15) 5%, rgba(218, 225, 230, 0.35) 95%),
@@ -17,6 +18,20 @@
         // border: 2px solid rgba(218, 225, 230, 0.25);
         border-radius: 68px;
         box-shadow: 0px 0px 5px rgba(194, 200, 204, 0.55);
+    }
+
+    button.countermeasure-button {
+        width: 72px;
+        height: 72px;
+        margin-left: 0.75rem;
+        border-radius: 999px;
+        border: 1px solid rgba(255, 200, 60, 0.55);
+        background: radial-gradient(rgba(255, 180, 40, 0.25) 10%, rgba(40, 30, 10, 0.55) 90%);
+        color: rgb(255, 220, 120);
+        font-family: monospace;
+        font-size: 0.85rem;
+        letter-spacing: 0.08em;
+        box-shadow: 0px 0px 5px rgba(255, 180, 60, 0.35);
     }
 
     /* The switch - the box around the slider */

@@ -1,0 +1,5 @@
+<svg class="log-events-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+    <!-- Flagged note — session events -->
+    <path d="M6.2 4.8v14.4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+    <path d="M6.2 5.4h9.8l-2.2 3.4 2.2 3.4H6.2" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linejoin="round"/>
+</svg>

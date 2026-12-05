@@ -45,7 +45,71 @@ export default class Player {
         // True after the player engages OrbitControls until Recentre.
         this.userOrbitActive = false;
 
+        // Client-only camera visual lock (not the weapons-system target).
+        this.visualLockTarget = null;
+
+        this.countermeasureKeyHeld = false;
+
         this.setMode();
+    }
+
+    /**
+     * Flight input is frozen while inventory or the sensors modal is open.
+     */
+    flightInputBlocked() {
+        if ( l.ui && l.ui.inventory && l.ui.inventory.blocksInput() ) {
+            return true;
+        }
+        if (
+            l.scenograph
+            && l.scenograph.overlays
+            && l.scenograph.overlays.sensors
+            && l.scenograph.overlays.sensors.blocksInput()
+        ) {
+            return true;
+        }
+        return false;
+    }
+
+    hasVisualLock() {
+        return !! this.visualLockTarget;
+    }
+
+    setVisualLock( mesh ) {
+        if ( ! mesh || ! mesh.parent ) {
+            this.clearVisualLock();
+            return;
+        }
+        this.visualLockTarget = mesh;
+        if ( l.scenograph.overlays && l.scenograph.overlays.axis_orbit ) {
+            l.scenograph.overlays.axis_orbit.syncReleaseButton();
+        }
+    }
+
+    clearVisualLock() {
+        this.visualLockTarget = null;
+        if ( l.scenograph.overlays && l.scenograph.overlays.axis_orbit ) {
+            l.scenograph.overlays.axis_orbit.syncReleaseButton();
+        }
+        const marker = document.querySelector( '#game_overlay #visual_lock_marker' );
+        if ( marker ) {
+            marker.hidden = true;
+        }
+    }
+
+    /**
+     * Drop visual lock only when the mesh leaves the world — keep tracking
+     * through scanner FOV loss so the camera can keep framing a manoeuvre.
+     */
+    validateVisualLock() {
+        const mesh = this.visualLockTarget;
+        if ( ! mesh ) {
+            return;
+        }
+
+        if ( ! mesh.parent || ( mesh.userData && mesh.userData.object && mesh.userData.object.respawning ) ) {
+            this.clearVisualLock();
+        }
     }
 
     setMode( mode = 'vehicle' ) {
@@ -85,6 +149,11 @@ export default class Player {
                 object.rotation.z = this.spawn.rotation.z;
             }
 
+            if ( typeof object.clearPresentationPose === 'function' ) {
+                object.clearPresentationPose();
+            }
+            object.worldFlightActive = false;
+
             this.vehicle.updateMesh();
         }
 
@@ -94,6 +163,7 @@ export default class Player {
 
         this.chaseYaw = this.vehicle?.mesh?.rotation.y ?? 0;
         this.userOrbitActive = false;
+        this.clearVisualLock();
         if ( l.scenograph.overlays && l.scenograph.overlays.axis_orbit ) {
             l.scenograph.overlays.axis_orbit.dragging = false;
             if ( l.scenograph.overlays.axis_orbit.controls ) {
@@ -112,6 +182,7 @@ export default class Player {
         this.vehicle.mesh.userData.objectClass = 'player';
         this.vehicle.mesh.userData.targetable = false;
         this.vehicle.mesh.userData.actor = new ActorPlayer( this.vehicle.mesh, l.current_scene.scene );
+        l.scenograph.game.wireActor( this.vehicle.mesh.userData.actor );
         l.scenograph.entityManager.add( this.vehicle.mesh.userData.actor.entity );
         l.current_scene.scene.add(
           this.vehicle.mesh
@@ -140,6 +211,31 @@ export default class Player {
             rotation: { x: object.rotation.x, y: object.rotation.y, z: object.rotation.z },
         };
 
+        this.registerFlightWithWorld();
+
+    }
+
+    /**
+     * World owns move + structure resolve; client only writes controls and presents.
+     */
+    registerFlightWithWorld() {
+        const world = l.current_scene && l.current_scene.world;
+        const craft = this.vehicle && this.vehicle.mesh && this.vehicle.mesh.userData.object;
+        const actor = this.vehicle && this.vehicle.mesh && this.vehicle.mesh.userData.actor;
+        if ( ! world || ! craft || typeof world.registerFlightCraft !== 'function' ) {
+            return;
+        }
+        craft.worldFlightActive = false;
+        world.registerFlightCraft( craft, { mode: 'control', actor } );
+    }
+
+    unregisterFlightWithWorld() {
+        const world = l.current_scene && l.current_scene.world;
+        const craft = this.vehicle && this.vehicle.mesh && this.vehicle.mesh.userData.object;
+        if ( ! world || ! craft || typeof world.unregisterFlightCraft !== 'function' ) {
+            return;
+        }
+        world.unregisterFlightCraft( craft );
     }
 
     setVehicleVisible( visible, targetable = visible ) {
@@ -155,7 +251,7 @@ export default class Player {
 
     // Internal helper to manage state changes of aircraft controls.
     updateControls() {
-        if ( l.ui && l.ui.inventory && l.ui.inventory.blocksInput() ) {
+        if ( this.flightInputBlocked() ) {
             const object = this.vehicle.mesh.userData.object;
             object.controls.changing = false;
             object.controls.throttleUp = false;
@@ -221,6 +317,16 @@ export default class Player {
         }
         this.vehicle.mesh.userData.object.controls.changing = changing;
 
+        // Edge-triggered decoy deploy (C). Shared game-core countermeasure path.
+        const cmPressed = l.scenograph.controls.keyboard.pressed( 'C' );
+        if ( cmPressed && ! this.countermeasureKeyHeld ) {
+            const actor = this.vehicle.mesh.userData.actor;
+            if ( actor && typeof actor.deployCountermeasure === 'function' ) {
+                actor.deployCountermeasure();
+            }
+        }
+        this.countermeasureKeyHeld = cmPressed;
+
     }
 
     getChaseCameraPosition( yaw = this.chaseYaw, pitch = 0, aroundCentre = false ) {
@@ -243,11 +349,16 @@ export default class Player {
         const heading = ship.rotation.y;
         const axisOrbit = l.scenograph.overlays && l.scenograph.overlays.axis_orbit;
 
+        this.validateVisualLock();
         this.vehicle.camera_distance = this.vehicle.chaseCameraDistance();
 
         if ( this.hasUserOrbitFraming() && axisOrbit ) {
             // OrbitControls owns camera position around the hull pivot.
+            // Visual lock does not fight user orbit until Recentre restores chase framing.
             axisOrbit.updatePlayerOrbit();
+        }
+        else if ( this.visualLockTarget ) {
+            this.updateVisualLockCamera( cam, ship );
         }
         else {
             // Lag placement yaw behind the ship so the camera sits outside the turn.
@@ -262,10 +373,48 @@ export default class Player {
 
             const pos = this.vehicle.getChaseCameraPosition( this.chaseYaw, 0, false );
             cam.position.set( pos.x, pos.y, pos.z );
-            this.vehicle.aimChaseCamera();
+            this.vehicle.aimChaseCamera( false, null );
         }
 
         cam.updateProjectionMatrix();
+    }
+
+    /**
+     * Visual lock camera: sit opposite the contact so the ship stays between
+     * camera and target, dolly back to keep both in frame, look at a blend point.
+     */
+    updateVisualLockCamera( cam, ship ) {
+        const target = this.visualLockTarget;
+        const dx = target.position.x - ship.position.x;
+        const dz = target.position.z - ship.position.z;
+        const separation = Math.sqrt( dx * dx + dz * dz );
+
+        // Camera yaw faces the target so the chase rig sits behind the ship on that axis.
+        const desiredYaw = Math.atan2( dx, dz );
+        let yawError = Math.atan2(
+            Math.sin( desiredYaw - this.chaseYaw ),
+            Math.cos( desiredYaw - this.chaseYaw )
+        );
+        this.chaseYaw += yawError * 0.18;
+
+        // Keep a near-normal chase distance so the player stays a consistent size.
+        // Only ease back slightly when the contact is very close.
+        const baseDistance = Math.abs( this.vehicle.chaseCameraDistance() );
+        let dolly = baseDistance;
+        if ( separation < baseDistance * 1.25 ) {
+            dolly = Math.min( baseDistance * 1.25, Math.max( baseDistance, separation * 0.55 + 12 ) );
+        }
+        const distance = -dolly;
+
+        const pos = this.vehicle.getChaseCameraPosition( this.chaseYaw, 0, false, distance );
+        // Nudge sideways so the player sits off-centre while lookAt keeps the target centred.
+        const sideOffset = 7;
+        cam.position.set(
+            pos.x + Math.cos( this.chaseYaw ) * sideOffset,
+            pos.y,
+            pos.z - Math.sin( this.chaseYaw ) * sideOffset
+        );
+        this.vehicle.aimChaseCamera( false, target );
     }
 
     /**
@@ -284,19 +433,22 @@ export default class Player {
             return;
         }
 
-        if ( ! l.current_scene.objects.demoTour || ! l.current_scene.objects.demoTour.ready ) {
-            return;
-        }
+        const ship = this.vehicle.mesh.userData.object;
+        const flightReady = l.current_scene.objects.demoTour
+            && l.current_scene.objects.demoTour.ready
+            && ( l.mode === 'single_player' || l.mode === 'multi_player' )
+            && l.scenograph.actors.player === this
+            && this.mode === 'vehicle'
+            && ! ship.respawning;
 
-        if ( l.mode !== 'single_player' && l.mode !== 'multi_player' ) {
-            return;
-        }
+        // World skips move/systems while the player is not piloting or controls are off.
+        ship.worldFlightActive = !! flightReady
+            && !!( l.current_scene.settings && l.current_scene.settings.game_controls );
 
-        if ( l.scenograph.actors.player !== this || this.mode != 'vehicle' ) {
-            return;
-        }
-
-        if ( this.vehicle.mesh.userData.object.respawning ) {
+        if ( ! flightReady ) {
+            if ( this.visualLockTarget ) {
+                this.clearVisualLock();
+            }
             return;
         }
 
@@ -305,18 +457,37 @@ export default class Player {
             this.updateControls();
 
             if ( l.scenograph.modes.multiplayer.connected ) {
-                l.scenograph.modes.multiplayer.socket.emit( 'input', this.vehicle.mesh.userData.object.controls );
+                l.scenograph.modes.multiplayer.socket.emit( 'input', ship.controls );
             }
 
-            this.vehicle.mesh.userData.actor.animate( delta );
-
+            // Scanners / weapons / CM advance in World.stepFlightCraft (after controls).
         }
 
-        let [ rY, tY, tZ ] = this.vehicle.mesh.userData.object.move( delta );
+        // Mesh/camera present after World.stepFlightCraft — see presentFlight().
+    }
+
+    /**
+     * Copy committed World pose to the mesh and chase camera.
+     * Called from scenograph.animate after stepFlightCraft.
+     */
+    presentFlight( delta ) {
+        if ( ! this.vehicle || ! this.vehicle.mesh.userData.object ) {
+            return;
+        }
+        const ship = this.vehicle.mesh.userData.object;
+        if ( ! ship.worldFlightActive ) {
+            return;
+        }
 
         this.vehicle.updateMesh( delta );
 
-        this.updateCamera( rY, tY, tZ );
+        // Trail samples mesh world matrix — must run after presentation sync.
+        if ( typeof this.vehicle.animateTrail === 'function' ) {
+            this.vehicle.animateTrail();
+        }
+
+        const turning = ship.controls && ( ship.controls.moveLeft || ship.controls.moveRight );
+        this.updateCamera( turning ? 1 : 0, 0, 0 );
     }
 
 }

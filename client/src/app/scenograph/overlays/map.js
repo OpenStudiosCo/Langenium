@@ -10,6 +10,12 @@
  * Internal libs and helpers.
  */
 import l from '@/helpers/l.js';
+import {
+    getPlayerMesh,
+    isHostileLockable as meshIsHostileLockable,
+    loadMapIcons,
+    objectIconName,
+} from '@/helpers/combat.js';
 
 /**
  * Vendor libs and base class.
@@ -46,21 +52,34 @@ export default class Map {
         this.view.innerHTML = this.icons.view_angle;
         this.container.appendChild(this.view);
 
+        // Open the modal 3D sensors overlay.
+        this.sensorsButton = document.createElement( 'button' );
+        this.sensorsButton.type = 'button';
+        this.sensorsButton.className = 'map_sensors_open window_action';
+        this.sensorsButton.dataset.action = 'open-sensors';
+        this.sensorsButton.setAttribute( 'aria-label', 'Open sensors' );
+        this.sensorsButton.textContent = 'Sensors';
+        this.sensorsButton.addEventListener( 'click', ( event ) => {
+            event.preventDefault();
+            event.stopPropagation();
+            const sensors = l.scenograph.overlays && l.scenograph.overlays.sensors;
+            if ( sensors && typeof sensors.openOverlay === 'function' ) {
+                sensors.openOverlay();
+            }
+        } );
+        this.container.appendChild( this.sensorsButton );
+
     }
 
     getIconSVGs() {
-        let icons = {};
-        let iconTemplate = document.createElement('div');
-        iconTemplate.innerHTML = document.querySelector('#templates #map_icons').innerHTML;
-
-        icons.aircraft = iconTemplate.querySelector('.aircraft').innerHTML;
-        icons.fov = iconTemplate.querySelector('.fov').innerHTML;
-        icons.view_angle = iconTemplate.querySelector('.view_angle').innerHTML;
-        icons.ship = iconTemplate.querySelector('.ship').innerHTML;
-        icons.special = iconTemplate.querySelector('.special').innerHTML;
-        icons.structure = iconTemplate.querySelector('.structure').innerHTML;
-
-        return icons;
+        return loadMapIcons( [
+            'aircraft',
+            'fov',
+            'view_angle',
+            'ship',
+            'special',
+            'structure',
+        ] );
     }
 
     /**
@@ -75,6 +94,74 @@ export default class Map {
     }
 
     /**
+     * Vertical hint threshold: 2× player YUKA bounding radius (fallback 40).
+     */
+    altitudeHintThreshold() {
+        const player = getPlayerMesh();
+        const radius = player
+            && player.userData
+            && player.userData.actor
+            && player.userData.actor.entity
+            && player.userData.actor.entity.boundingRadius;
+        if ( typeof radius === 'number' && radius > 0 ) {
+            return radius * 2;
+        }
+        return 40;
+    }
+
+    /**
+     * Altitude hints are only for hostile craft the player can lock (not structures).
+     */
+    isHostileLockable( targetMesh ) {
+        return meshIsHostileLockable( targetMesh );
+    }
+
+    /**
+     * Toggle a tiny right-side above/below chevron when the enemy is clearly higher or lower.
+     */
+    syncAltitudeHint( markerElement, targetMesh, playerPosition ) {
+        if ( ! markerElement || ! targetMesh || ! playerPosition ) {
+            return;
+        }
+
+        if ( ! this.isHostileLockable( targetMesh ) ) {
+            markerElement.classList.remove( 'above', 'below' );
+            return;
+        }
+
+        const deltaY = targetMesh.position.y - playerPosition.y;
+        const threshold = this.altitudeHintThreshold();
+        const above = deltaY > threshold;
+        const below = deltaY < -threshold;
+
+        markerElement.classList.toggle( 'above', above );
+        markerElement.classList.toggle( 'below', below );
+    }
+
+    /**
+     * Pirate aggro / pursuit alert stroke — reads game actor state, paints DOM here.
+     */
+    syncAlertStroke( markerElement, targetMesh ) {
+        if ( ! markerElement || ! targetMesh ) {
+            return;
+        }
+        const actor = targetMesh.userData && targetMesh.userData.actor;
+        if ( ! actor || typeof actor.minimapAlert !== 'boolean' ) {
+            return;
+        }
+        const path = markerElement.querySelector( 'svg path' );
+        if ( ! path ) {
+            return;
+        }
+        const stroke = actor.minimapAlert
+            ? 'rgb( 255, 0, 0 )'
+            : 'rgb( 255, 255, 0 )';
+        if ( path.style.stroke !== stroke ) {
+            path.style.stroke = stroke;
+        }
+    }
+
+    /**
      * Adds marker to the map.
      */
     addMarker( trackedObject ) {
@@ -82,26 +169,15 @@ export default class Map {
             domElement: false,
         };
 
-        // Object icon look up table.
-        const objectIcons = {
-            'bot': 'aircraft',
-            'cargoShip': 'ship',
-            'city': 'structure',
-            'extractors': 'structure',
-            'hangar': 'structure',
-            'missiles': 'aircraft',
-            'player': 'aircraft',
-            'refinery': 'structure',
-        }
-
-        let iconName = objectIcons[ trackedObject.mesh.userData.objectClass ] || 'aircraft';
+        const iconName = objectIconName( trackedObject.mesh.userData.objectClass );
 
         marker.domElement = document.createElement('div');
         marker.domElement.classList.add('marker');
         marker.domElement.classList.add('marker-' + trackedObject.mesh.userData.objectClass);
 
-
-        marker.domElement.innerHTML = l.scenograph.overlays.map.icons[ iconName];
+        marker.domElement.innerHTML =
+            '<span class="altitude-chevron" aria-hidden="true"></span>'
+            + l.scenograph.overlays.map.icons[ iconName ];
 
         l.scenograph.overlays.map.container.appendChild( marker.domElement );
 
@@ -126,18 +202,19 @@ export default class Map {
         let offset = mapSize / l.scenograph.overlays.map.distance;  // Pixels per world unit
         let halfMapSize = (mapSize / 2) - 2.5;  // Half the map size to center objects
 
-        let leftEdge = l.scenograph.actors.player.vehicle.mesh.position.x - l.scenograph.overlays.map.distance / 2;
-        let topEdge = l.scenograph.actors.player.vehicle.mesh.position.z - l.scenograph.overlays.map.distance / 2;
-
+        let playerPosition = l.scenograph.actors.player.vehicle.mesh.position;
+        let leftEdge = playerPosition.x - l.scenograph.overlays.map.distance / 2;
+        let topEdge = playerPosition.z - l.scenograph.overlays.map.distance / 2;
+        let map = l.scenograph.overlays.map;
 
         l.scenograph.actors.player.vehicle.mesh.userData.actor.scanners.targets.forEach( target => {
-            let distance = target.mesh.position.distanceTo( l.scenograph.actors.player.vehicle.mesh.position );
+            let distance = target.mesh.position.distanceTo( playerPosition );
 
             // Check if the object is within the mapping distance.
-            if ( distance <= l.scenograph.overlays.map.distance * 100 ) {
+            if ( distance <= map.distance * 100 ) {
 
                 // Check if the object is already present on the map, move it if so
-                if ( target.mesh.uuid in l.scenograph.overlays.map.markers ) {
+                if ( target.mesh.uuid in map.markers ) {
 
                     let diffX = ( target.mesh.position.x - leftEdge ) * offset;
                     let diffZ = ( target.mesh.position.z - topEdge ) * offset;
@@ -158,20 +235,32 @@ export default class Map {
                     }
 
                     // Update position.
-                    l.scenograph.overlays.map.markers[ target.mesh.uuid ].domElement.style.left = `${diffX-5}px`;
-                    l.scenograph.overlays.map.markers[ target.mesh.uuid ].domElement.style.top = `${diffZ-5}px`;
+                    let markerElement = map.markers[ target.mesh.uuid ].domElement;
+                    markerElement.style.left = `${diffX-5}px`;
+                    markerElement.style.top = `${diffZ-5}px`;
+                    map.syncAltitudeHint( markerElement, target.mesh, playerPosition );
+                    map.syncAlertStroke( markerElement, target.mesh );
 
                 }
                 else {
                     // Add the object to the map
-                    l.scenograph.overlays.map.markers[ target.mesh.uuid ] = l.scenograph.overlays.map.addMarker( target );
+                    map.markers[ target.mesh.uuid ] = map.addMarker( target );
+                    map.syncAltitudeHint(
+                        map.markers[ target.mesh.uuid ].domElement,
+                        target.mesh,
+                        playerPosition
+                    );
+                    map.syncAlertStroke(
+                        map.markers[ target.mesh.uuid ].domElement,
+                        target.mesh
+                    );
                 }
 
             }
             else {
                 // Check if the object is already present on the map, remove it if so
-                if ( target.mesh.uuid in l.scenograph.overlays.map.markers ) {
-                    l.scenograph.overlays.map.removeMarker( target.mesh.uuid, l.scenograph.overlays.map.markers[ target.mesh.uuid ] );
+                if ( target.mesh.uuid in map.markers ) {
+                    map.removeMarker( target.mesh.uuid, map.markers[ target.mesh.uuid ] );
                 }
             }
         } );

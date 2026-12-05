@@ -8,6 +8,9 @@
 import { normaliseSpeedDelta, easeOutExpo, easeInQuad, easeInOutExpo } from '../../helpers';
 import Inventory from '../../items/inventory';
 import { drainIntoCapacitor, totalCharge } from '../../items/langeniumCrystal';
+import { emitCombatEvent } from '../../combat/events';
+import { combatantDisplayName } from '../naming';
+import { AABB, Vec3 } from '../../types';
 
 export default class BaseAircraft {
     public mesh;
@@ -40,9 +43,18 @@ export default class BaseAircraft {
     public heading:         number                              = 0;
     public altitude:        number                              = 0;
     public horizon:         [number, number]                    = [0, 0];
-    public position:        { x: number; y: number; z: number } = { x: 0, y: 8.5, z: 0 };
-    public startPosition:   { x: number; y: number; z: number } = { x: 0, y: 8.5, z: 0 };
-    public rotation:        { x: number; y: number; z: number } = { x: 0, y: 0, z: 0 };
+    public position:        Vec3 = { x: 0, y: 8.5, z: 0 };
+    public nextPosition:    Vec3 = { x: 0, y: 8.5, z: 0 };
+    public startPosition:   Vec3 = { x: 0, y: 8.5, z: 0 };
+    public rotation:        Vec3 = { x: 0, y: 0, z: 0 };
+    /**
+     * Client presentation pose after predict + reconcile toward World authority.
+     * Mesh reads these when set; sim systems always use position / rotation.
+     */
+    public presentPosition: Vec3 | null = null;
+    public presentRotation: Vec3 | null = null;
+    // Hull proxy for World structure collision (metres).
+    public aabb:            AABB = { halfSize: { x: 6, y: 3, z: 10 } };
 
     public controls: {
         changing: boolean,
@@ -123,6 +135,12 @@ export default class BaseAircraft {
             return [ 0, false ];
         }
 
+        // Let combat AI react to the shooter (e.g. pirate aggro) even on zero-damage rolls.
+        const actor = this.mesh && this.mesh.userData && this.mesh.userData.actor;
+        if ( actor && typeof actor.onDamaged === 'function' ) {
+            actor.onDamaged( originMesh );
+        }
+
         if ( this.hitPoints <= damage ) {
             targetDestroyed = true;
             this.hitPoints = 0;
@@ -143,6 +161,13 @@ export default class BaseAircraft {
             this.score.deaths += 1;
             originMesh.userData.object.score.kills += 1;
 
+            const victimName = combatantDisplayName( this.mesh );
+            const killerName = combatantDisplayName( originMesh );
+            emitCombatEvent( 'aircraft_destroyed', {
+                name: victimName,
+                killerName,
+            } );
+
             this.airSpeed = 0;
             this.verticalSpeed = 0;
             this.capacitor = 1;
@@ -153,6 +178,15 @@ export default class BaseAircraft {
             this.controls.moveDown = false;
             this.controls.moveLeft = false;
             this.controls.moveRight = false;
+            if ( this.mesh.userData.actor && this.mesh.userData.actor.countermeasures ) {
+                const actor = this.mesh.userData.actor;
+                const abandoned = actor.countermeasures.resetCharges();
+                if ( abandoned && typeof actor.disposeDecoy === 'function' ) {
+                    for ( let i = 0; i < abandoned.length; i++ ) {
+                        actor.disposeDecoy( abandoned[ i ] );
+                    }
+                }
+            }
 
             const active = l.scenograph.actors.player;
             const playerDown = active
@@ -168,11 +202,19 @@ export default class BaseAircraft {
                 this.respawning = false;
 
                 if ( playerDown && l.scenograph.hangar && l.mode !== 'home' ) {
+                    emitCombatEvent( 'aircraft_respawned', {
+                        name: victimName,
+                        location: 'hangar',
+                    } );
                     l.scenograph.hangar.enterHangar();
                     return;
                 }
 
                 this.respawnAtStart();
+                emitCombatEvent( 'aircraft_respawned', {
+                    name: victimName,
+                    location: 'start',
+                } );
             }, 3000 );
 
         }
@@ -184,11 +226,37 @@ export default class BaseAircraft {
     }
 
     /**
+     * Hangar servicing: restore hull and capacitor while the craft is docked.
+     */
+    serviceAtHangar(): void {
+        this.hitPoints = 100;
+        this.respawning = false;
+        this.capacitor = 1;
+    }
+
+    /**
+     * Drop reconciled presentation so the mesh follows sim pose again
+     * (hangar dock, reset, save apply — intentional teleports).
+     */
+    clearPresentationPose(): void {
+        this.presentPosition = null;
+        this.presentRotation = null;
+        this.nextPosition = {
+            x: this.position.x,
+            y: this.position.y,
+            z: this.position.z,
+        };
+    }
+
+    /**
      * Bring this craft back at its start, on its existing patrol.
      * Player ships and the demo tour stay hidden unless that craft is in play.
      */
     respawnAtStart() {
         const actor = this.mesh.userData.actor;
+        if ( actor && typeof actor.clearAggro === 'function' ) {
+            actor.clearAggro();
+        }
         const entity = actor && actor.entity;
         if ( entity ) {
             entity.position.set( this.startPosition.x, this.startPosition.y, this.startPosition.z );
@@ -497,18 +565,33 @@ export default class BaseAircraft {
             }
         }
 
+        // Propose the next pose; World commits after structure obstacle checks.
+        this.nextPosition = {
+            x: this.position.x,
+            y: this.position.y,
+            z: this.position.z,
+        };
+
         // "1" is the floor limit as it's the ocean surface and the camera clips through the water any lower.
-        if (this.position.y + tY >= 1 ) {
-            this.position.y += tY;
+        if ( this.nextPosition.y + tY >= 1 ) {
+            this.nextPosition.y += tY;
         } else {
             this.verticalSpeed = 0;
         }
 
-        this.position.x += xDiff;
-        this.position.z += zDiff;
+        this.nextPosition.x += xDiff;
+        this.nextPosition.z += zDiff;
 
         return [ rY, tY, tZ ];
 
+    }
+
+    public commitNextPosition() {
+        this.position = {
+            x: this.nextPosition.x,
+            y: this.nextPosition.y,
+            z: this.nextPosition.z,
+        };
     }
 
 }

@@ -2,12 +2,11 @@
  * Missile projectile with limited-turn seeker guidance.
  *
  * Flight rules live here so player and AI share identical behaviour.
+ * Tracking-range / turn-rate knobs are ready for ammunition modifiers in #67.
  */
 
 import BaseProjectile from './base.ts';
 import DecoyBeacon from './decoyBeacon.ts';
-import { DEFAULT_MISSILE_CONFIG } from './missileConfig.ts';
-import type { MissileConfig } from './missileConfig.ts';
 import {
     addScaled,
     copyVec,
@@ -20,6 +19,41 @@ import {
 import type { Vec3 } from '../../math.ts';
 import { emitCombatEvent } from '../../combat/events.ts';
 import { combatantDisplayName } from '../naming.ts';
+
+export type MissileConfig = {
+    damagePoints: number;
+    hitRadius: number;
+    lifetimeMs: number;
+    /** Coast / boost speeds in world units per second. */
+    minSpeed: number;
+    maxSpeed: number;
+    /** Time from launch to reach maxSpeed. */
+    boostMs: number;
+    /** Maximum heading change rate while seeking (radians per second). */
+    maxTurnRate: number;
+    /**
+     * Maximum distance at which the seeker will actively track.
+     * Beyond this the missile coasts on its last heading.
+     */
+    trackRange: number;
+};
+
+/**
+ * Defaults tuned so sharp aircraft turns can force an overshoot,
+ * while straight-line targets remain vulnerable.
+ *
+ * Speeds map from the legacy per-frame values (~1–5 u/frame at 60 FPS).
+ */
+export const DEFAULT_MISSILE_CONFIG: MissileConfig = {
+    damagePoints: 20,
+    hitRadius: 5,
+    lifetimeMs: 10000,
+    minSpeed: 60,
+    maxSpeed: 300,
+    boostMs: 2000,
+    maxTurnRate: 1.85,
+    trackRange: 2500,
+};
 
 export type MissileSimulateResult = {
     expired: boolean;

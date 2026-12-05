@@ -1,8 +1,10 @@
 /**
- * Minimal vector helpers for combat simulation (no rendering dependency).
+ * Minimal vector helpers for simulation (no rendering dependency).
  */
 
-export type Vec3 = { x: number; y: number; z: number };
+import type { Vec3 } from './types';
+
+export type { Vec3 };
 
 export function vec3( x = 0, y = 0, z = 0 ): Vec3 {
     return { x, y, z };

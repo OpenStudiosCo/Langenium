@@ -13,8 +13,8 @@ import {
     distance,
     normalize,
     vec3,
-} from '../combat/vectors.ts';
-import type { Vec3 } from '../combat/vectors.ts';
+} from '../math.ts';
+import type { Vec3 } from '../math.ts';
 import {
     isHostileMissile,
     missileEligibleForDivert,
@@ -23,7 +23,7 @@ import {
     nearestMissileTo,
 } from '../combat/threats.ts';
 import { emitCombatEvent } from '../combat/events.ts';
-import { combatantDisplayName } from '../combat/naming.ts';
+import { combatantDisplayName } from '../objects/naming.ts';
 export type CountermeasureConfig = {
     maxCharges: number;
     cooldownMs: number;

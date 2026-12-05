@@ -9,7 +9,7 @@ import { normaliseSpeedDelta, easeOutExpo, easeInQuad, easeInOutExpo } from '../
 import Inventory from '../../items/inventory';
 import { drainIntoCapacitor, totalCharge } from '../../items/langeniumCrystal';
 import { emitCombatEvent } from '../../combat/events';
-import { combatantDisplayName } from '../../combat/naming';
+import { combatantDisplayName } from '../naming';
 import { AABB, Vec3 } from '../../types';
 
 export default class BaseAircraft {

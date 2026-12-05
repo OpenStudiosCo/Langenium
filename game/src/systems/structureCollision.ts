@@ -8,7 +8,7 @@
  */
 
 import { Vec3 } from '../types';
-import { cloneVec } from '../combat/vectors.ts';
+import { cloneVec } from '../math.ts';
 
 export type RayHit = {
     distance: number;

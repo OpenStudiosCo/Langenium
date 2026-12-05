@@ -6,8 +6,8 @@
 
 import BaseProjectile from './base.ts';
 import DecoyBeacon from './decoyBeacon.ts';
-import { DEFAULT_MISSILE_CONFIG } from '../../combat/missileConfig.ts';
-import type { MissileConfig } from '../../combat/missileConfig.ts';
+import { DEFAULT_MISSILE_CONFIG } from './missileConfig.ts';
+import type { MissileConfig } from './missileConfig.ts';
 import {
     addScaled,
     copyVec,
@@ -16,9 +16,10 @@ import {
     rotateToward,
     sub,
     vec3,
-} from '../../combat/vectors.ts';
-import type { Vec3 } from '../../combat/vectors.ts';import { emitCombatEvent } from '../../combat/events.ts';
-import { combatantDisplayName } from '../../combat/naming.ts';
+} from '../../math.ts';
+import type { Vec3 } from '../../math.ts';
+import { emitCombatEvent } from '../../combat/events.ts';
+import { combatantDisplayName } from '../naming.ts';
 
 export type MissileSimulateResult = {
     expired: boolean;

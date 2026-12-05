@@ -15,7 +15,7 @@ import {
     isHostileLockable as meshIsHostileLockable,
     loadMapIcons,
     objectIconName,
-} from '@/scenograph/overlays/combat_helpers.js';
+} from '@/helpers/combat.js';
 
 /**
  * Vendor libs and base class.

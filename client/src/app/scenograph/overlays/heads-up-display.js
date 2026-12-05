@@ -24,10 +24,10 @@ import {
     getPlayerMesh,
     getPlayerShip,
     isHostileLockable,
-} from '@/scenograph/overlays/combat_helpers.js';
+} from '@/helpers/combat.js';
 import { missilesTargetingCached } from '#/game/src/combat/threats';
 import { drainCombatEvents } from '#/game/src/combat/events';
-import { combatantDisplayName } from '#/game/src/combat/naming';
+import { combatantDisplayName } from '#/game/src/objects/naming';
 import { appendCombatEventsToLog } from '@/ui/combat_log.js';
 
 /**

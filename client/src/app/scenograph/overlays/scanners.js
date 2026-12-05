@@ -10,7 +10,7 @@
  * Internal libs and helpers.
  */
 import l from '@/helpers/l.js';
-import { getWaterSurfaceY } from '@/scenograph/overlays/combat_helpers.js';
+import { getWaterSurfaceY } from '@/helpers/combat.js';
 
 /**
  * Vendor libs and base class.

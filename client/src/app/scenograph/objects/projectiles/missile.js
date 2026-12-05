@@ -18,7 +18,7 @@ import l from '@/helpers/l.js';
 import { proceduralBuilding, proceduralMetalMaterial2 } from '@/scenograph/materials.js';
 
 import MissileProjectile from '#/game/src/objects/projectiles/missile';
-import { vec3, normalize, sub } from '#/game/src/combat/vectors';
+import { vec3, normalize, sub } from '#/game/src/math';
 
 export default class Missile {
 

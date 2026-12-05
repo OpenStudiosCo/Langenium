@@ -8,8 +8,8 @@ import {
     addScaled,
     copyVec,
     vec3,
-} from '../../combat/vectors.ts';
-import type { Vec3 } from '../../combat/vectors.ts';
+} from '../../math.ts';
+import type { Vec3 } from '../../math.ts';
 
 export type DecoyConfig = {
     lifetimeMs: number;

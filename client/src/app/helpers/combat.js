@@ -1,8 +1,8 @@
 /**
- * @name            combat_helpers
+ * @name            combat
  * @description     Shared presentation helpers for combat overlays (HUD, sensors, map, scanners).
- * @namespace       l.scenograph.overlays
- * @memberof        l.scenograph.overlays
+ * @namespace       l.helpers
+ * @memberof        l.helpers
  */
 
 import l from '@/helpers/l.js';

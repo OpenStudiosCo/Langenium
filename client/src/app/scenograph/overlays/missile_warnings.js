@@ -10,7 +10,7 @@
  * Internal libs and helpers.
  */
 import l from '@/helpers/l.js';
-import { getPlayerMesh } from '@/scenograph/overlays/combat_helpers.js';
+import { getPlayerMesh } from '@/helpers/combat.js';
 import { isHostileMissile, missilesTargetingCached } from '#/game/src/combat/threats';
 
 export default class MissileWarnings {

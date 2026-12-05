@@ -2,8 +2,8 @@
  * Shared threat queries for player HUD and AI defence.
  */
 
-import { distance } from './vectors.ts';
-import type { Vec3 } from './vectors.ts';
+import { distance } from '../math.ts';
+import type { Vec3 } from '../math.ts';
 
 /**
  * Missile mesh position (sim object when present, else mesh.position).

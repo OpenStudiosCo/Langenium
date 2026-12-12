@@ -1,14 +1,16 @@
 /**
- * Overworld flight collision against outdoor structures.
+ * Flight collisions
  *
+ * Outdoor structure solids today; room for other flight collision kinds later.
  * Hangar walking stays on authored AABBs in World.checkHangarCollisions.
- * Outdoor solids use mesh raycasts: the client registers a probe, Flight calls
- * resolveMove, and this module owns propose → test → commit/reject, with axis
- * slides so a wall contact cannot trap vertical escape (e.g. low-power descent).
+ *
+ * Structure path: client registers a mesh raycast probe; this module owns
+ * propose → test → commit/reject, with axis slides so a wall contact cannot
+ * trap vertical escape (e.g. low-power descent).
  */
 
-import { Vec3 } from '../types';
-import { cloneVec } from '../math.ts';
+import { Vec3 } from '../../types';
+import { cloneVec } from '../../math.ts';
 
 export type RayHit = {
     distance: number;
@@ -38,26 +40,26 @@ const EPSILON = 0.001;
 const RAY_SLACK = 8;
 const DEFAULT_HALF_SIZE: Vec3 = { x: 6, y: 3, z: 10 };
 
-export default class StructureCollision {
+export default class Collisions {
 
-    private raycast: StructureRaycast | null = null;
+    private structureRaycast: StructureRaycast | null = null;
 
     /**
      * Client wires Three.js mesh raycasts here. Game never imports three.
      */
-    setRaycast( raycast: StructureRaycast | null ) {
-        this.raycast = raycast;
+    setStructureRaycast( raycast: StructureRaycast | null ) {
+        this.structureRaycast = raycast;
     }
 
-    hasRaycast() {
-        return typeof this.raycast === 'function';
+    hasStructureRaycast() {
+        return typeof this.structureRaycast === 'function';
     }
 
     /**
-     * True when the segment from → to strikes a registered solid.
+     * True when the segment from → to strikes a registered structure solid.
      */
     segmentBlocked( from: Vec3, to: Vec3 ): boolean {
-        if ( ! this.raycast ) {
+        if ( ! this.structureRaycast ) {
             return false;
         }
 
@@ -75,7 +77,7 @@ export default class StructureCollision {
             y: dy * inv,
             z: dz * inv,
         };
-        const hit = this.raycast( from, direction, distance + RAY_SLACK );
+        const hit = this.structureRaycast( from, direction, distance + RAY_SLACK );
         return !!( hit && hit.distance <= distance + RAY_SLACK );
     }
 

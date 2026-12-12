@@ -1,7 +1,7 @@
 /**
  * Ocean extractor well.
  *
- * Flight collision uses mesh raycasts via StructureCollision — not AABBs.
+ * Flight collision uses mesh raycasts via Flight.collisions — not AABBs.
  */
 
 import ObjectBase from '../base';

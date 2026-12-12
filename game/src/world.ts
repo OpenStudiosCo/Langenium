@@ -17,7 +17,6 @@ import ObjectPerson from './objects/person';
 
 import CrystalField from './systems/crystalField';
 import Flight from './systems/flight';
-import StructureCollision, { StructureRaycast } from './systems/structureCollision';
 
 interface WorldConfig {
     actors: Record<string, any>;
@@ -42,12 +41,7 @@ export default class World {
     public crystalField: CrystalField;
 
     /**
-     * Outdoor flight collision — mesh raycasts registered by the client.
-     */
-    public structureCollision: StructureCollision;
-
-    /**
-     * Aircraft flight — craft registry, per-frame step, structure resolve.
+     * Aircraft flight — craft registry, per-frame step, collisions.
      */
     public flight: Flight;
 
@@ -80,8 +74,7 @@ export default class World {
         };
 
         this.crystalField = new CrystalField();
-        this.structureCollision = new StructureCollision();
-        this.flight = new Flight( this.structureCollision );
+        this.flight = new Flight();
 
         this.lastUpdateTime = performance.now();
         this.fixedDelta = 16; // ~60 FPS for logic
@@ -90,25 +83,6 @@ export default class World {
         this.load();
         this.start();
 
-    }
-
-    /**
-     * Client registers Three.js mesh raycasting for outdoor structures.
-     */
-    setStructureRaycast( raycast: StructureRaycast | null ) {
-        if ( this.structureCollision ) {
-            this.structureCollision.setRaycast( raycast );
-        }
-    }
-
-    /**
-     * NPC segment test against the same outdoor mesh raycast probe.
-     */
-    segmentHitsStructure( from: { x: number; y: number; z: number }, to: { x: number; y: number; z: number } ) {
-        if ( ! this.structureCollision || ! this.structureCollision.hasRaycast() ) {
-            return false;
-        }
-        return this.structureCollision.segmentBlocked( from, to );
     }
 
     load() {

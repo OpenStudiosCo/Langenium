@@ -2,13 +2,13 @@
  * Flight system
  *
  * World-owned aircraft simulation: craft registry, per-frame step, control vs
- * steered modes, and structure resolve via the outdoor mesh probe.
+ * steered modes, and collision resolve via Flight.collisions.
  *
  * Stepped from the client frame loop so pose commits stay vsync-aligned.
  * Person / hangar walking stays on World.update.
  */
 
-import StructureCollision from './structureCollision';
+import Collisions, { StructureRaycast } from './flight/collisions';
 import {
     captureFlightSnapshot,
     copyFlightPose,
@@ -36,11 +36,31 @@ export default class Flight {
      */
     public craft: Map<any, FlightCraftEntry>;
 
-    private structureCollision: StructureCollision;
+    /**
+     * Flight collision probes and resolve (structures today; more later).
+     */
+    public collisions: Collisions;
 
-    constructor( structureCollision: StructureCollision ) {
-        this.structureCollision = structureCollision;
+    constructor() {
+        this.collisions = new Collisions();
         this.craft = new Map();
+    }
+
+    /**
+     * Client registers Three.js mesh raycasting for outdoor structures.
+     */
+    setStructureRaycast( raycast: StructureRaycast | null ) {
+        this.collisions.setStructureRaycast( raycast );
+    }
+
+    /**
+     * NPC segment test against the outdoor structure mesh probe.
+     */
+    segmentHitsStructure( from: { x: number; y: number; z: number }, to: { x: number; y: number; z: number } ) {
+        if ( ! this.collisions.hasStructureRaycast() ) {
+            return false;
+        }
+        return this.collisions.segmentBlocked( from, to );
     }
 
     /**
@@ -146,11 +166,11 @@ export default class Flight {
     }
 
     /**
-     * Propose via nextPosition; StructureCollision raycasts outdoor meshes
-     * and commits only when the segment is clear.
+     * Propose via nextPosition; collisions raycast outdoor meshes and commit
+     * only when the segment is clear.
      */
     resolveMove( mover: any ) {
-        if ( ! mover || ! this.structureCollision ) {
+        if ( ! mover || ! this.collisions ) {
             if ( mover && typeof mover.commitNextPosition === 'function' ) {
                 mover.commitNextPosition();
             }
@@ -158,14 +178,14 @@ export default class Flight {
         }
 
         // No probe yet (client still loading) — allow movement rather than freeze.
-        if ( ! this.structureCollision.hasRaycast() ) {
+        if ( ! this.collisions.hasStructureRaycast() ) {
             if ( typeof mover.commitNextPosition === 'function' ) {
                 mover.commitNextPosition();
             }
             return true;
         }
 
-        return this.structureCollision.resolveMove( mover );
+        return this.collisions.resolveMove( mover );
     }
 
 }

@@ -87,10 +87,11 @@ export function collectSolidStructureMeshes( forceRefresh = false ) {
 }
 
 /**
- * Wire the World's StructureCollision raycast to Three.js mesh tests.
+ * Wire Flight.collisions structure raycast to Three.js mesh tests.
  */
 export function bindWorldStructureRaycast( world ) {
-    if ( ! world || typeof world.setStructureRaycast !== 'function' ) {
+    const flight = world && world.flight;
+    if ( ! flight || typeof flight.setStructureRaycast !== 'function' ) {
         return;
     }
 
@@ -101,7 +102,7 @@ export function bindWorldStructureRaycast( world ) {
     const origin = new THREE.Vector3();
     const direction = new THREE.Vector3();
 
-    world.setStructureRaycast( ( from, dir, maxDistance ) => {
+    flight.setStructureRaycast( ( from, dir, maxDistance ) => {
         const solids = collectSolidStructureMeshes();
         if ( ! solids.length ) {
             return null;

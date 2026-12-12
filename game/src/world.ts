@@ -300,8 +300,28 @@ export default class World {
             }
         }
 
-        // Aircraft are stepped from the client frame loop via world.flight.step()
-        // so movement stays vsync-aligned; this setTimeout loop owns person/hangar only.
+        // Aircraft and missiles are stepped from the client frame loop via
+        // world.step() so movement stays vsync-aligned; this setTimeout loop
+        // owns person/hangar only.
+    }
+
+    /**
+     * Client frame tick — flight then missiles.
+     * Scenograph calls this once per rendered frame; presentation follows.
+     *
+     * @param deltaSeconds Seconds since the previous frame.
+     * @param now Absolute scene clock in ms (missile lifetime / combat events).
+     */
+    step( deltaSeconds: number = 1 / 60, now?: number ) {
+        if ( this.flight && typeof this.flight.step === 'function' ) {
+            this.flight.step( deltaSeconds );
+        }
+        if ( this.missiles && typeof this.missiles.step === 'function' ) {
+            const clock = typeof now === 'number'
+                ? now
+                : ( typeof performance !== 'undefined' ? performance.now() : Date.now() );
+            this.missiles.step( deltaSeconds, clock );
+        }
     }
 
     checkHangarCollisions(actorInstance: any) {

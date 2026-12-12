@@ -213,9 +213,17 @@ export default class Missile {
     }
 
     /**
-     * Sync presentation after World.missiles.step.
-     */
-    present( delta ) {
+     * Animate hook.
+     *
+     * This method is called within the main animation loop and
+     * therefore must only reference global objects or properties.
+     *
+     * @method animate
+     * @memberof Missile
+     * @global
+     * @note All references within this method should be globally accessible.
+    **/
+    animate( delta ) {
         const world = l.current_scene && l.current_scene.world;
         const missiles = world && world.missiles;
         const live = missiles && typeof missiles.getActive === 'function'
@@ -261,13 +269,6 @@ export default class Missile {
         }
 
         this.presentExplosions();
-    }
-
-    /**
-     * @deprecated Prefer present() after world.missiles.step — kept for objects.animate.
-     */
-    animate( delta ) {
-        this.present( delta );
     }
 
     /**

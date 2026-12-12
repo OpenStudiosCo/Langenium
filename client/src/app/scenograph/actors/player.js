@@ -465,12 +465,12 @@ export default class Player {
             // Scanners / weapons / CM advance in world.flight.step (after controls).
         }
 
-        // Mesh/camera present after world.flight.step — see presentFlight().
+        // Mesh/camera present after world.step — see presentFlight().
     }
 
     /**
      * Copy committed Flight pose to the mesh and chase camera.
-     * Called from scenograph.animate after world.flight.step.
+     * Called from scenograph.animate after world.step.
      */
     presentFlight( delta ) {
         if ( ! this.vehicle || ! this.vehicle.mesh.userData.object ) {

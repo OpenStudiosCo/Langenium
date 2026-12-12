@@ -249,25 +249,35 @@ export default class Scenograph {
 
         if ( l.current_scene.started ) {
 
+            // objects.animate presents meshes — run it after World.step so
+            // missiles / craft pose match this frame's simulation.
+            const objectsAnimate = l.scenograph.objects
+                && l.scenograph.objects.animate;
+
             if ( l.current_scene.animation_queue.length > 0 ) {
                 for (
                     var i = 0;
                     i < l.current_scene.animation_queue.length;
                     i++
                 ) {
-                    l.current_scene.animation_queue[ i ]( delta );
+                    const frame = l.current_scene.animation_queue[ i ];
+                    if ( frame === objectsAnimate ) {
+                        continue;
+                    }
+                    frame( delta );
                 }
             }
 
             // YUKA proposes NPC poses into aircraft.nextPosition.
             l.scenograph.entityManager.update( delta );
 
-            // Flight owns move + structure resolve; step once per frame
-            // so commits stay vsync-aligned with mesh presentation.
+            // Scenograph ticks World; World advances flight then missiles.
             const world = l.current_scene.world;
-            const flight = world && world.flight;
-            if ( flight && typeof flight.step === 'function' ) {
-                flight.step( delta );
+            if ( world && typeof world.step === 'function' ) {
+                const now = l.current_scene.stats
+                    ? l.current_scene.stats.currentTime
+                    : performance.now();
+                world.step( delta, now );
             }
 
             const player = l.scenograph.actors && l.scenograph.actors.player;
@@ -275,19 +285,8 @@ export default class Scenograph {
                 player.presentFlight( delta );
             }
 
-            // Missiles simulate on World; client only presents meshes / VFX.
-            const missiles = world && world.missiles;
-            if ( missiles && typeof missiles.step === 'function' ) {
-                const now = l.current_scene.stats
-                    ? l.current_scene.stats.currentTime
-                    : performance.now();
-                missiles.step( delta, now );
-            }
-            const missilePresent = l.scenograph.objects
-                && l.scenograph.objects.projectiles
-                && l.scenograph.objects.projectiles.missile;
-            if ( missilePresent && typeof missilePresent.present === 'function' ) {
-                missilePresent.present( delta );
+            if ( typeof objectsAnimate === 'function' ) {
+                objectsAnimate( delta );
             }
 
             updateTriggers( currentTime );

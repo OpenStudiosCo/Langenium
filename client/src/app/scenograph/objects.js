@@ -120,7 +120,7 @@ export default class Objects {
         l.scenograph.objects.structures.platform.animate( currentTime );
         l.scenograph.objects.structures.refinery.animate( currentTime );
         l.scenograph.objects.structures.terminal.animate( currentTime );
-        // Missiles are stepped on World and presented from scenograph.animate.
+        l.scenograph.objects.projectiles.missile.animate( currentTime );
         l.scenograph.objects.projectiles.decoy.animate( currentTime );
         l.scenograph.objects.vehicles.cargoShip.animate( currentTime );
         l.scenograph.objects.vehicles.raven.animate( currentTime );

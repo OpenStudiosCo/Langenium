@@ -2,9 +2,9 @@
  * Overworld flight collision against outdoor structures.
  *
  * Hangar walking stays on authored AABBs in World.checkHangarCollisions.
- * Outdoor solids use mesh raycasts: the client registers a probe, this module
- * owns propose → test → commit/reject, with axis slides so a wall contact
- * cannot trap vertical escape (e.g. low-power descent).
+ * Outdoor solids use mesh raycasts: the client registers a probe, Flight calls
+ * resolveMove, and this module owns propose → test → commit/reject, with axis
+ * slides so a wall contact cannot trap vertical escape (e.g. low-power descent).
  */
 
 import { Vec3 } from '../types';

@@ -1,13 +1,13 @@
 /**
- * Client prediction vs World authority — soft pose correction.
+ * Client prediction vs Flight authority — soft pose correction.
  *
- * Both sides integrate the same move(); World alone runs structure resolve.
+ * Both sides integrate the same move(); Flight alone runs structure resolve.
  * Presentation blends the predicted pose toward authority when they drift
  * (same idea as multiplayer latency reconciliation).
  */
 
-import { Vec3 } from '../types';
-import { cloneVec } from '../math.ts';
+import { Vec3 } from '../../types';
+import { cloneVec } from '../../math.ts';
 
 export type FlightSnapshot = {
     position: Vec3;
@@ -58,7 +58,7 @@ export function copyFlightPose( craft: any ): FlightPose {
 }
 
 /**
- * Blend predicted presentation toward World authority.
+ * Blend predicted presentation toward Flight authority.
  * Returns the pose the client should show this frame.
  */
 export function reconcileFlightPose(

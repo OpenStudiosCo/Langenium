@@ -16,13 +16,8 @@ import ObjectExtractor from './objects/structures/extractor';
 import ObjectPerson from './objects/person';
 
 import CrystalField from './systems/crystalField';
+import Flight from './systems/flight';
 import StructureCollision, { StructureRaycast } from './systems/structureCollision';
-import {
-    captureFlightSnapshot,
-    copyFlightPose,
-    reconcileFlightPose,
-    restoreFlightSnapshot,
-} from './systems/flightReconcile';
 
 interface WorldConfig {
     actors: Record<string, any>;
@@ -33,19 +28,6 @@ interface WorldInstance {
     actors: Record<string, any>;
     objects: Record<string, any>;
 }
-
-/**
- * Mesh-coupled aircraft advanced by World rather than the animation loop.
- * - control: client writes controls; World runs move + structure resolve
- * - steered: client/YUKA proposes nextPosition; World resolves and commits
- */
-export type FlightCraftMode = 'control' | 'steered';
-
-export type FlightCraftEntry = {
-    craft: any;
-    mode: FlightCraftMode;
-    actor: any | null;
-};
 
 const PLAYER_NAME = 'Player';
 
@@ -65,9 +47,9 @@ export default class World {
     public structureCollision: StructureCollision;
 
     /**
-     * Flight craft registered by the client (Valiant, Raven, …).
+     * Aircraft flight — craft registry, per-frame step, structure resolve.
      */
-    public flightCraft: Map<any, FlightCraftEntry>;
+    public flight: Flight;
 
     private accumulator = 0;
     private running = false;
@@ -99,7 +81,7 @@ export default class World {
 
         this.crystalField = new CrystalField();
         this.structureCollision = new StructureCollision();
-        this.flightCraft = new Map();
+        this.flight = new Flight( this.structureCollision );
 
         this.lastUpdateTime = performance.now();
         this.fixedDelta = 16; // ~60 FPS for logic
@@ -120,24 +102,13 @@ export default class World {
     }
 
     /**
-     * Register a mesh-coupled aircraft for World-owned flight ticks.
+     * NPC segment test against the same outdoor mesh raycast probe.
      */
-    registerFlightCraft( craft: any, options: { mode?: FlightCraftMode; actor?: any } = {} ) {
-        if ( ! craft || ! this.flightCraft ) {
-            return;
+    segmentHitsStructure( from: { x: number; y: number; z: number }, to: { x: number; y: number; z: number } ) {
+        if ( ! this.structureCollision || ! this.structureCollision.hasRaycast() ) {
+            return false;
         }
-        this.flightCraft.set( craft, {
-            craft,
-            mode: options.mode === 'steered' ? 'steered' : 'control',
-            actor: options.actor || null,
-        } );
-    }
-
-    unregisterFlightCraft( craft: any ) {
-        if ( ! craft || ! this.flightCraft ) {
-            return;
-        }
-        this.flightCraft.delete( craft );
+        return this.structureCollision.segmentBlocked( from, to );
     }
 
     load() {
@@ -348,91 +319,8 @@ export default class World {
             }
         }
 
-        // Flight craft are stepped from the client frame loop via stepFlightCraft()
+        // Aircraft are stepped from the client frame loop via world.flight.step()
         // so movement stays vsync-aligned; this setTimeout loop owns person/hangar only.
-    }
-
-    /**
-     * Advance registered aircraft: shared systems, movement, structure resolve.
-     * Called once per rendered frame with the frame delta (seconds) so pose
-     * commits stay in lockstep with mesh presentation.
-     *
-     * @param deltaSeconds Seconds since the previous frame (YUKA / rAF delta).
-     */
-    stepFlightCraft( deltaSeconds: number = 1 / 60 ) {
-        if ( ! this.flightCraft || this.flightCraft.size === 0 ) {
-            return;
-        }
-
-        let dt = deltaSeconds;
-        if ( ! dt || dt <= 0 ) {
-            dt = 1 / 60;
-        }
-        // Cap so a hitch does not teleport the craft.
-        if ( dt > 0.05 ) {
-            dt = 0.05;
-        }
-
-        // aircraft.move treats values > 1 as milliseconds.
-        const moveDelta = dt * 1000;
-
-        for ( const entry of this.flightCraft.values() ) {
-            const craft = entry.craft;
-            if ( ! craft || craft.respawning ) {
-                continue;
-            }
-
-            // Client gates flight when paused / not piloting (worldFlightActive === false).
-            if ( craft.worldFlightActive === false ) {
-                continue;
-            }
-
-            // Shared sim systems (scanners, weapons, countermeasures, AI defence).
-            if ( entry.actor && typeof entry.actor.animate === 'function' ) {
-                entry.actor.animate( dt );
-            }
-
-            if ( entry.mode === 'control' ) {
-                this.stepControlFlight( craft, moveDelta, dt );
-            }
-            else {
-                // Steered craft: nextPosition proposed by client/YUKA; World commits.
-                this.checkStructureCollisions( craft );
-                if ( typeof craft.reconcileSteeringPose === 'function' ) {
-                    craft.reconcileSteeringPose();
-                }
-            }
-        }
-    }
-
-    /**
-     * Dual integrate: client-style prediction (no solids) + World authority
-     * (move + structure resolve). Soft-correct presentation toward authority.
-     */
-    stepControlFlight( craft: any, moveDelta: number, deltaSeconds: number ) {
-        if ( typeof craft.move !== 'function' ) {
-            return;
-        }
-
-        const snap = captureFlightSnapshot( craft );
-
-        // Prediction — same move, no structure resolve (responsive local feel).
-        restoreFlightSnapshot( craft, snap );
-        craft.move( moveDelta );
-        if ( typeof craft.commitNextPosition === 'function' ) {
-            craft.commitNextPosition();
-        }
-        const predicted = copyFlightPose( craft );
-
-        // Authority — re-integrate from the same snapshot with solids.
-        restoreFlightSnapshot( craft, snap );
-        craft.move( moveDelta );
-        this.checkStructureCollisions( craft );
-
-        const authority = copyFlightPose( craft );
-        const present = reconcileFlightPose( predicted, authority, deltaSeconds );
-        craft.presentPosition = present.position;
-        craft.presentRotation = present.rotation;
     }
 
     checkHangarCollisions(actorInstance: any) {
@@ -477,39 +365,6 @@ export default class World {
             actorInstance.object.commitNextPosition();
         }
 
-    }
-
-    /**
-     * Aircraft flight: propose via nextPosition; StructureCollision raycasts
-     * outdoor meshes and commits only when the segment is clear.
-     */
-    checkStructureCollisions( mover: any ) {
-        if ( ! mover || ! this.structureCollision ) {
-            if ( mover && typeof mover.commitNextPosition === 'function' ) {
-                mover.commitNextPosition();
-            }
-            return true;
-        }
-
-        // No probe yet (client still loading) — allow movement rather than freeze.
-        if ( ! this.structureCollision.hasRaycast() ) {
-            if ( typeof mover.commitNextPosition === 'function' ) {
-                mover.commitNextPosition();
-            }
-            return true;
-        }
-
-        return this.structureCollision.resolveMove( mover );
-    }
-
-    /**
-     * NPC segment test against the same outdoor mesh raycast probe.
-     */
-    segmentHitsStructure( from: { x: number; y: number; z: number }, to: { x: number; y: number; z: number } ) {
-        if ( ! this.structureCollision || ! this.structureCollision.hasRaycast() ) {
-            return false;
-        }
-        return this.structureCollision.segmentBlocked( from, to );
     }
 
     // Checks if actor Bounding Box is within the component Bounding Box.

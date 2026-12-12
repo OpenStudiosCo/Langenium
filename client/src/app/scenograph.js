@@ -262,11 +262,11 @@ export default class Scenograph {
             // YUKA proposes NPC poses into aircraft.nextPosition.
             l.scenograph.entityManager.update( delta );
 
-            // World owns flight move + structure resolve; step once per frame
+            // Flight owns move + structure resolve; step once per frame
             // so commits stay vsync-aligned with mesh presentation.
-            const world = l.current_scene.world;
-            if ( world && typeof world.stepFlightCraft === 'function' ) {
-                world.stepFlightCraft( delta );
+            const flight = l.current_scene.world && l.current_scene.world.flight;
+            if ( flight && typeof flight.step === 'function' ) {
+                flight.step( delta );
             }
 
             const player = l.scenograph.actors && l.scenograph.actors.player;

@@ -216,26 +216,28 @@ export default class Player {
     }
 
     /**
-     * World owns move + structure resolve; client only writes controls and presents.
+     * Flight owns move + structure resolve; client only writes controls and presents.
      */
     registerFlightWithWorld() {
         const world = l.current_scene && l.current_scene.world;
+        const flight = world && world.flight;
         const craft = this.vehicle && this.vehicle.mesh && this.vehicle.mesh.userData.object;
         const actor = this.vehicle && this.vehicle.mesh && this.vehicle.mesh.userData.actor;
-        if ( ! world || ! craft || typeof world.registerFlightCraft !== 'function' ) {
+        if ( ! flight || ! craft || typeof flight.register !== 'function' ) {
             return;
         }
         craft.worldFlightActive = false;
-        world.registerFlightCraft( craft, { mode: 'control', actor } );
+        flight.register( craft, { mode: 'control', actor } );
     }
 
     unregisterFlightWithWorld() {
         const world = l.current_scene && l.current_scene.world;
+        const flight = world && world.flight;
         const craft = this.vehicle && this.vehicle.mesh && this.vehicle.mesh.userData.object;
-        if ( ! world || ! craft || typeof world.unregisterFlightCraft !== 'function' ) {
+        if ( ! flight || ! craft || typeof flight.unregister !== 'function' ) {
             return;
         }
-        world.unregisterFlightCraft( craft );
+        flight.unregister( craft );
     }
 
     setVehicleVisible( visible, targetable = visible ) {
@@ -460,15 +462,15 @@ export default class Player {
                 l.scenograph.modes.multiplayer.socket.emit( 'input', ship.controls );
             }
 
-            // Scanners / weapons / CM advance in World.stepFlightCraft (after controls).
+            // Scanners / weapons / CM advance in world.flight.step (after controls).
         }
 
-        // Mesh/camera present after World.stepFlightCraft — see presentFlight().
+        // Mesh/camera present after world.flight.step — see presentFlight().
     }
 
     /**
-     * Copy committed World pose to the mesh and chase camera.
-     * Called from scenograph.animate after stepFlightCraft.
+     * Copy committed Flight pose to the mesh and chase camera.
+     * Called from scenograph.animate after world.flight.step.
      */
     presentFlight( delta ) {
         if ( ! this.vehicle || ! this.vehicle.mesh.userData.object ) {

@@ -80,8 +80,8 @@ export default class BaseActor {
             entity.position.y = 5;
         }
 
-        // Propose pose for World structure resolve; do not authoritatively
-        // commit mesh position here — World.checkStructureCollisions owns that.
+        // Propose pose for Flight structure resolve; do not authoritatively
+        // commit mesh position here — Flight.resolveMove owns that.
         const object = renderComponent.userData && renderComponent.userData.object;
         if ( object && object.nextPosition ) {
             object.nextPosition.x = entity.position.x;

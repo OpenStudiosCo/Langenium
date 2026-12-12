@@ -349,12 +349,13 @@ export default class Director {
         object.userData.actor.repositionPatrol();
       }
 
-      // Steered NPC aircraft: YUKA proposes, World resolves structure collisions.
+      // Steered NPC aircraft: YUKA proposes, Flight resolves structure collisions.
       if (
         object.userData.object
         && object.userData.actor
         && this.world
-        && typeof this.world.registerFlightCraft === 'function'
+        && this.world.flight
+        && typeof this.world.flight.register === 'function'
         && object.userData.objectClass === 'bot'
       ) {
         this.registerSteeredFlightCraft( object );
@@ -371,12 +372,13 @@ export default class Director {
     }
 
     /**
-     * Register a YUKA-steered aircraft so World owns structure resolve.
+     * Register a YUKA-steered aircraft so Flight owns structure resolve.
      */
     registerSteeredFlightCraft( mesh ) {
       const craft = mesh.userData.object;
       const actor = mesh.userData.actor;
-      if ( ! craft || ! this.world ) {
+      const flight = this.world && this.world.flight;
+      if ( ! craft || ! flight ) {
         return;
       }
 
@@ -400,7 +402,7 @@ export default class Director {
         }
       };
 
-      this.world.registerFlightCraft( craft, { mode: 'steered', actor } );
+      flight.register( craft, { mode: 'steered', actor } );
     }
 
     async setupSceneDefaults() {

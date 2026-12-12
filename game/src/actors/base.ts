@@ -10,7 +10,7 @@ import * as YUKA from 'yuka';
 
 import Scanners from '../systems/scanners.ts';
 import Weapons from '../systems/weapons.ts';
-import Countermeasures from '../systems/countermeasures.ts';
+import Countermeasures from '../systems/weapons/countermeasures.ts';
 import { missilesTargeting } from '../combat/threats.ts';
 
 /**
@@ -19,6 +19,12 @@ import { missilesTargeting } from '../combat/threats.ts';
 export type CombatPorts = {
     now?: () => number;
     activeMissiles?: () => any[];
+    launchMissile?: (
+        originMesh: any,
+        originCoords: any,
+        destMesh: any,
+        destCoords: any
+    ) => void;
     presentDecoy?: ( decoy: any ) => void;
     disposeDecoy?: ( decoy: any ) => void;
     forceAiCountermeasures?: () => boolean;
@@ -71,6 +77,9 @@ export default class BaseActor {
      */
     setCombatPorts( ports: CombatPorts = {} ) {
         this.combatPorts = ports || {};
+        if ( this.weapons && typeof this.weapons.setCombatPorts === 'function' ) {
+            this.weapons.setCombatPorts( this.combatPorts );
+        }
     }
 
     sync( entity, renderComponent ) {

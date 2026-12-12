@@ -6,16 +6,33 @@ import { distance } from '../math.ts';
 import type { Vec3 } from '../math.ts';
 
 /**
- * Missile mesh position (sim object when present, else mesh.position).
+ * Resolve a registry entry to the game MissileProjectile (mesh wrapper or projectile).
+ */
+export function asMissileProjectile( missile ): any | null {
+    if ( ! missile ) {
+        return null;
+    }
+    if ( typeof missile.divertTo === 'function' && missile.position ) {
+        return missile;
+    }
+    if ( missile.userData && missile.userData.object ) {
+        return missile.userData.object;
+    }
+    return null;
+}
+
+/**
+ * Missile position (sim object when present, else mesh.position).
  */
 export function missilePosition( missile ): Vec3 | null {
     if ( ! missile ) {
         return null;
     }
-    const fromObject = missile.userData
-        && missile.userData.object
-        && missile.userData.object.position;
-    return fromObject || missile.position || null;
+    const projectile = asMissileProjectile( missile );
+    if ( projectile && projectile.position ) {
+        return projectile.position;
+    }
+    return missile.position || null;
 }
 
 /**
@@ -68,7 +85,7 @@ export function missileEligibleForDivert(
  * Missiles currently seeking a given aircraft mesh.
  *
  * @param targetMesh Aircraft mesh being pursued.
- * @param activeMissiles Live missile meshes from the projectile registry.
+ * @param activeMissiles Live projectiles or presentation meshes from the registry.
  */
 export function missilesTargeting( targetMesh, activeMissiles: any[] = [] ): any[] {
     if ( ! targetMesh || ! activeMissiles || activeMissiles.length === 0 ) {
@@ -77,25 +94,27 @@ export function missilesTargeting( targetMesh, activeMissiles: any[] = [] ): any
 
     const inbound = [];
     for ( let i = 0; i < activeMissiles.length; i++ ) {
-        const missile = activeMissiles[ i ];
-        const projectile = missile && missile.userData && missile.userData.object;
+        const entry = activeMissiles[ i ];
+        const projectile = asMissileProjectile( entry );
         if ( ! projectile ) {
             continue;
         }
 
+        const mesh = projectile.missileMesh || entry;
+
         // Prefer guidance original/current seek mesh over stale destMesh.
         const seekMesh = projectile.getSeekMesh
             ? projectile.getSeekMesh()
-            : missile.userData.destMesh;
+            : ( mesh && mesh.userData && mesh.userData.destMesh );
         if ( seekMesh === targetMesh ) {
-            inbound.push( missile );
+            inbound.push( entry );
             continue;
         }
 
         // Decoys buy time; seekers reacquire when the beacon dies. Keep the
         // original target threatened so AI defence and HUD warnings stay honest.
         if ( projectile.decoy && projectile.originalTargetMesh === targetMesh ) {
-            inbound.push( missile );
+            inbound.push( entry );
         }
     }
     return inbound;
@@ -137,7 +156,9 @@ export function isHostileMissile( missile, defenderMesh ): boolean {
     if ( ! missile || ! defenderMesh ) {
         return false;
     }
-    const origin = missile.userData && missile.userData.originMesh;
+    const projectile = asMissileProjectile( missile );
+    const mesh = ( projectile && projectile.missileMesh ) || missile;
+    const origin = mesh && mesh.userData && mesh.userData.originMesh;
     const originObject = origin && origin.userData && origin.userData.object;
     const defenderObject = defenderMesh.userData && defenderMesh.userData.object;
     if ( ! originObject || ! defenderObject ) {

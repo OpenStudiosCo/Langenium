@@ -17,6 +17,7 @@ import ObjectPerson from './objects/person';
 
 import CrystalField from './systems/crystalField';
 import Flight from './systems/flight';
+import Missiles from './systems/weapons/missiles';
 
 interface WorldConfig {
     actors: Record<string, any>;
@@ -44,6 +45,11 @@ export default class World {
      * Aircraft flight — craft registry, per-frame step, collisions.
      */
     public flight: Flight;
+
+    /**
+     * Live missile registry — stepped with the client frame loop.
+     */
+    public missiles: Missiles;
 
     private accumulator = 0;
     private running = false;
@@ -75,6 +81,7 @@ export default class World {
 
         this.crystalField = new CrystalField();
         this.flight = new Flight();
+        this.missiles = new Missiles();
 
         this.lastUpdateTime = performance.now();
         this.fixedDelta = 16; // ~60 FPS for logic

@@ -27,15 +27,46 @@ export default class Game {
                 return performance.now();
             },
             activeMissiles() {
+                const world = l.current_scene && l.current_scene.world;
+                if ( world && world.missiles && typeof world.missiles.getActive === 'function' ) {
+                    return world.missiles.getActive() || [];
+                }
+                return [];
+            },
+            launchMissile( originMesh, originCoords, destMesh, destCoords ) {
+                const world = l.current_scene && l.current_scene.world;
+                if ( ! world || ! world.missiles || typeof world.missiles.launch !== 'function' ) {
+                    return;
+                }
+
+                const now = ( l.current_scene && l.current_scene.stats )
+                    ? l.current_scene.stats.currentTime
+                    : performance.now();
+
+                const projectile = world.missiles.launch( {
+                    originMesh,
+                    origin: originCoords,
+                    destMesh,
+                    dest: destCoords,
+                    now,
+                } );
+
                 if (
-                    l.scenograph
+                    projectile
+                    && l.scenograph
                     && l.scenograph.objects
                     && l.scenograph.objects.projectiles
                     && l.scenograph.objects.projectiles.missile
+                    && typeof l.scenograph.objects.projectiles.missile.presentLaunch === 'function'
                 ) {
-                    return l.scenograph.objects.projectiles.missile.active || [];
+                    l.scenograph.objects.projectiles.missile.presentLaunch(
+                        projectile,
+                        originMesh,
+                        originCoords,
+                        destMesh,
+                        destCoords
+                    );
                 }
-                return [];
             },
             presentDecoy( decoy ) {
                 if (

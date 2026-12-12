@@ -264,7 +264,8 @@ export default class Scenograph {
 
             // Flight owns move + structure resolve; step once per frame
             // so commits stay vsync-aligned with mesh presentation.
-            const flight = l.current_scene.world && l.current_scene.world.flight;
+            const world = l.current_scene.world;
+            const flight = world && world.flight;
             if ( flight && typeof flight.step === 'function' ) {
                 flight.step( delta );
             }
@@ -272,6 +273,21 @@ export default class Scenograph {
             const player = l.scenograph.actors && l.scenograph.actors.player;
             if ( player && typeof player.presentFlight === 'function' ) {
                 player.presentFlight( delta );
+            }
+
+            // Missiles simulate on World; client only presents meshes / VFX.
+            const missiles = world && world.missiles;
+            if ( missiles && typeof missiles.step === 'function' ) {
+                const now = l.current_scene.stats
+                    ? l.current_scene.stats.currentTime
+                    : performance.now();
+                missiles.step( delta, now );
+            }
+            const missilePresent = l.scenograph.objects
+                && l.scenograph.objects.projectiles
+                && l.scenograph.objects.projectiles.missile;
+            if ( missilePresent && typeof missilePresent.present === 'function' ) {
+                missilePresent.present( delta );
             }
 
             updateTriggers( currentTime );

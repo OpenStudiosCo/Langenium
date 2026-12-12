@@ -6,24 +6,25 @@
 
 import DecoyBeacon, {
     DEFAULT_DECOY_CONFIG,
-} from '../objects/projectiles/decoyBeacon.ts';
-import type { DecoyConfig } from '../objects/projectiles/decoyBeacon.ts';
+} from '../../objects/projectiles/decoyBeacon.ts';
+import type { DecoyConfig } from '../../objects/projectiles/decoyBeacon.ts';
 import {
     cross,
     distance,
     normalize,
     vec3,
-} from '../math.ts';
-import type { Vec3 } from '../math.ts';
+} from '../../math.ts';
+import type { Vec3 } from '../../math.ts';
 import {
+    asMissileProjectile,
     isHostileMissile,
     missileEligibleForDivert,
     missilePosition,
     missilesTargeting,
     nearestMissileTo,
-} from '../combat/threats.ts';
-import { emitCombatEvent } from '../combat/events.ts';
-import { combatantDisplayName } from '../objects/naming.ts';
+} from '../../combat/threats.ts';
+import { emitCombatEvent } from '../../combat/events.ts';
+import { combatantDisplayName } from '../../objects/naming.ts';
 export type CountermeasureConfig = {
     maxCharges: number;
     cooldownMs: number;
@@ -173,8 +174,8 @@ export default class Countermeasures {
     public divertNearbyMissiles( decoy: DecoyBeacon, activeMissiles: any[] = [], now: number = 0 ): number {
         let diverted = 0;
         for ( let i = 0; i < activeMissiles.length; i++ ) {
-            const missile = activeMissiles[ i ];
-            const projectile = missile && missile.userData && missile.userData.object;
+            const entry = activeMissiles[ i ];
+            const projectile = asMissileProjectile( entry );
             if ( ! projectile || typeof projectile.divertTo !== 'function' ) {
                 continue;
             }
@@ -184,12 +185,13 @@ export default class Countermeasures {
                 continue;
             }
 
+            const mesh = projectile.missileMesh || entry;
             const seekingThis = projectile.originalTargetMesh === this.mesh
                 || projectile.seekMesh === this.mesh
-                || missile.userData.destMesh === this.mesh;
+                || ( mesh && mesh.userData && mesh.userData.destMesh === this.mesh );
 
-            const hostile = isHostileMissile( missile, this.mesh );
-            const missilePos = projectile.position || missile.position;
+            const hostile = isHostileMissile( entry, this.mesh );
+            const missilePos = projectile.position || ( mesh && mesh.position );
             if ( ! missilePos ) {
                 continue;
             }
@@ -212,10 +214,10 @@ export default class Countermeasures {
             decoy.markAttracted( now );
             diverted += 1;
 
-            const originMesh = missile.userData && missile.userData.originMesh;
+            const originMesh = mesh && mesh.userData && mesh.userData.originMesh;
             emitCombatEvent( 'missile_diverted', {
                 decoyId: decoy.id,
-                missileId: missile.uuid || null,
+                missileId: ( mesh && mesh.uuid ) || null,
                 distance: distance( missilePos, decoy.position ),
                 attackerName: combatantDisplayName( originMesh ),
                 defenderName: combatantDisplayName( this.mesh ),

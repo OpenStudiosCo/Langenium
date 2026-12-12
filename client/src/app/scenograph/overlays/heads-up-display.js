@@ -28,7 +28,7 @@ import {
 import { missilesTargetingCached } from '#/game/src/combat/threats';
 import { drainCombatEvents } from '#/game/src/combat/events';
 import { combatantDisplayName } from '#/game/src/objects/naming';
-import { appendCombatEventsToLog } from '@/ui/combat_log.js';
+import { appendCombatEventsToLog } from '@/ui/game_log/combat.js';
 
 /**
  * Vendor libs and base class.

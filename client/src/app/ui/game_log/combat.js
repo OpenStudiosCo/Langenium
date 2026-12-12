@@ -1,32 +1,15 @@
 /**
- * @name            combat_log
+ * @name            game_log/combat
  * @description     Format game-core combat events into game-log lines
- * @namespace       l.ui
- * @memberof        l.ui
+ * @namespace       l.ui.gameLog
+ * @memberof        l.ui.gameLog
  */
 
-function textPart( text ) {
-    return { text: String( text ), emphasize: false };
-}
-
-function namePart( name ) {
-    return { text: String( name ), emphasize: true };
-}
-
-function joinPlain( parts ) {
-    let plain = '';
-    for ( let i = 0; i < parts.length; i++ ) {
-        plain += parts[ i ].text;
-    }
-    return plain;
-}
-
-function entryFromParts( parts ) {
-    return {
-        plain: joinPlain( parts ),
-        parts,
-    };
-}
+import {
+    textPart,
+    namePart,
+    entryFromParts,
+} from '@/ui/game_log/formatting.js';
 
 /**
  * Turn a drained combat event into a rich log entry, or null to skip.

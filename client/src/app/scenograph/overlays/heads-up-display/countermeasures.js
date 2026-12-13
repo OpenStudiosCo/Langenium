@@ -38,9 +38,15 @@ export default class HudCountermeasures {
      * @note All references within this method should be globally accessible.
     **/
     update() {
+        const countermeasures = l.scenograph.overlays.hud
+            && l.scenograph.overlays.hud.countermeasures;
+        if ( ! countermeasures || ! countermeasures.element ) {
+            return;
+        }
+
         const playerMesh = getPlayerMesh();
         const actor = playerMesh && playerMesh.userData && playerMesh.userData.actor;
-        if ( ! this.element || ! actor || ! actor.countermeasures ) {
+        if ( ! actor || ! actor.countermeasures ) {
             return;
         }
 
@@ -48,21 +54,21 @@ export default class HudCountermeasures {
             ? l.current_scene.stats.currentTime
             : Date.now();
         const cm = actor.countermeasures;
-        if ( this.chargesElement ) {
-            this.chargesElement.textContent = String( cm.charges );
+        if ( countermeasures.chargesElement ) {
+            countermeasures.chargesElement.textContent = String( cm.charges );
         }
 
         const remaining = cm.cooldownRemaining( now );
         const cooling = remaining > 0;
-        this.element.classList.toggle( 'empty', cm.charges <= 0 );
-        this.element.classList.toggle( 'cooling', cooling );
-        if ( this.cooldownElement ) {
+        countermeasures.element.classList.toggle( 'empty', cm.charges <= 0 );
+        countermeasures.element.classList.toggle( 'cooling', cooling );
+        if ( countermeasures.cooldownElement ) {
             if ( cooling ) {
                 const ratio = Math.max( 0, Math.min( 1, remaining / cm.config.cooldownMs ) );
-                this.cooldownElement.style.transform = 'scaleX(' + ratio + ')';
+                countermeasures.cooldownElement.style.transform = 'scaleX(' + ratio + ')';
             }
             else {
-                this.cooldownElement.style.transform = 'scaleX(0)';
+                countermeasures.cooldownElement.style.transform = 'scaleX(0)';
             }
         }
     }

@@ -636,9 +636,13 @@ Use these reserved names for queued client ticks:
 - `animate` — `l.current_scene.animation_queue` (every frame). 3D simulation, spatial overlays and other real-time events.
 - `update` — `l.ui.update_queue` (UI timer). DOM instruments, meters, logs and other UI elements.
 
-Do not invent alternate ticker names. Queue callbacks may lose instance `this`; resolve through `l.*` inside the hook.
+Do not invent alternate ticker names.
 
-Document new hooks with the established headers. Reference: `heads-up-display.js`, `map.js`, `weapons.js`, `game_log.js`.
+Register each tick as its own queue callback under the parent `l.*` path (for example `l.scenograph.overlays.hud.instruments.update`). Do not fan out from a parent `update` / `animate` wrapper.
+
+Queue runners invoke those methods without a reliable instance `this`, so resolve state through `l.*` inside the hook.
+
+Reference: HUD subsystems under `heads-up-display/`, `map.js`, `weapons.js`, `game_log.js`.
 
 ```js
 /**
@@ -667,8 +671,6 @@ Document new hooks with the established headers. Reference: `heads-up-display.js
  * @note All references within this method should be globally accessible.
 **/
 ```
-
-If an `update` method is driven from `animate` instead of the UI timer, say so in the comment.
 
 ### Prefer understandable performance
 

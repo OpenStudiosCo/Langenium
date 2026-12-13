@@ -18,18 +18,22 @@ export default class HudLayout {
     }
 
     /**
-     * Update hook.
+     * Animate hook.
      *
-     * This method is called from the HUD animate path so compact chrome
-     * stays aligned with the 3D frame rate.
+     * This method is called within the main animation loop and
+     * therefore must only reference global objects or properties.
      *
-     * @method update
+     * @method animate
      * @memberof HudLayout
      * @global
      * @note All references within this method should be globally accessible.
     **/
-    update() {
-        const hud = this.hud;
+    animate() {
+        const hud = l.scenograph.overlays.hud;
+        if ( ! hud ) {
+            return;
+        }
+
         const aspect = l.scenograph.cameras.player.aspect;
         const portrait = aspect < 0.88;
         const compact = portrait

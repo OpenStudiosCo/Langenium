@@ -137,17 +137,26 @@ export default class HudCombatAlerts {
     }
 
     /**
-     * Update hook.
+     * Animate hook.
      *
-     * This method is called from the HUD animate path so inbound alerts
-     * stay aligned with the 3D frame rate.
+     * This method is called within the main animation loop and
+     * therefore must only reference global objects or properties.
      *
-     * @method update
+     * @method animate
      * @memberof HudCombatAlerts
      * @global
      * @note All references within this method should be globally accessible.
     **/
-    update( now ) {
+    animate() {
+        const alerts = l.scenograph.overlays.hud
+            && l.scenograph.overlays.hud.combatAlerts;
+        if ( ! alerts ) {
+            return;
+        }
+
+        const now = ( l.current_scene && l.current_scene.stats )
+            ? l.current_scene.stats.currentTime
+            : Date.now();
         const playerMesh = getPlayerMesh();
         const active = ( l.scenograph.objects
             && l.scenograph.objects.projectiles
@@ -156,8 +165,8 @@ export default class HudCombatAlerts {
             ? l.scenograph.objects.projectiles.missile.active
             : [];
         const inbound = missilesTargetingCached( playerMesh, active, now );
-        this.inbound = inbound.length > 0;
-        this.render( now );
+        alerts.inbound = inbound.length > 0;
+        alerts.render( now );
 
         if (
             l.config
@@ -166,8 +175,8 @@ export default class HudCombatAlerts {
             && inbound.length > 0
         ) {
             const sample = inbound[ 0 ].userData.object;
-            if ( sample && ( ! this._lastCombatDebugAt || now - this._lastCombatDebugAt > 500 ) ) {
-                this._lastCombatDebugAt = now;
+            if ( sample && ( ! alerts._lastCombatDebugAt || now - alerts._lastCombatDebugAt > 500 ) ) {
+                alerts._lastCombatDebugAt = now;
                 const seek = sample.getSeekPosition && sample.getSeekPosition();
                 console.debug( '[combat]', {
                     inbound: inbound.length,

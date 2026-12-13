@@ -5,6 +5,7 @@
  * @memberof        l.scenograph.overlays.hud
  */
 
+import l from '@/helpers/l.js';
 import { getPlayerShip } from '@/helpers/combat.js';
 import { CAPACITOR_SEGMENTS } from '@/scenograph/overlays/heads-up-display/constants.js';
 
@@ -161,7 +162,7 @@ export default class HudAfterburner {
                 return;
             }
             ship.autoAfterburner = ! ship.autoAfterburner;
-            afterburner.update( ship );
+            l.scenograph.overlays.hud.afterburner.update();
         } );
 
         let dragging = false;
@@ -228,12 +229,12 @@ export default class HudAfterburner {
             const step = 1 / CAPACITOR_SEGMENTS;
             if ( event.key === 'ArrowRight' || event.key === 'ArrowUp' ) {
                 ship.afterburnerThreshold = Math.min( 1, ship.afterburnerThreshold + step );
-                afterburner.update( ship );
+                l.scenograph.overlays.hud.afterburner.update();
                 event.preventDefault();
             }
             else if ( event.key === 'ArrowLeft' || event.key === 'ArrowDown' ) {
                 ship.afterburnerThreshold = Math.max( 0, ship.afterburnerThreshold - step );
-                afterburner.update( ship );
+                l.scenograph.overlays.hud.afterburner.update();
                 event.preventDefault();
             }
         } );
@@ -255,7 +256,7 @@ export default class HudAfterburner {
         t = Math.max( 0, Math.min( 1, t ) );
         t = Math.round( t * CAPACITOR_SEGMENTS ) / CAPACITOR_SEGMENTS;
         ship.afterburnerThreshold = t;
-        this.update( ship );
+        l.scenograph.overlays.hud.afterburner.update();
     }
 
     /**
@@ -269,22 +270,35 @@ export default class HudAfterburner {
      * @global
      * @note All references within this method should be globally accessible.
     **/
-    update( ship ) {
+    update() {
+        const hud = l.scenograph.overlays.hud;
+        const afterburner = hud && hud.afterburner;
+        if ( ! afterburner ) {
+            return;
+        }
+
+        const ship = getPlayerShip();
+        if ( ! ship ) {
+            return;
+        }
+
         const auto = !! ship.autoAfterburner;
         const threshold = Math.max( 0, Math.min( 1, ship.afterburnerThreshold ) );
         const pct = Math.round( threshold * 100 );
         // Needle: -135deg (0%) → +135deg (100%).
         const needleDeg = -135 + threshold * 270;
-        const capacitor = this.hud.instruments.capacitorElement;
-        const caret = this.hud.instruments.capacitorCaret;
+        const afterburning = Math.abs( ship.airSpeed ) > ship.cruiseForward;
+        const capacitor = hud.instruments.capacitorElement;
+        const caret = hud.instruments.capacitorCaret;
 
-        this.controls.classList.toggle( 'auto-on', auto );
-        this.autoSwitch.classList.toggle( 'on', auto );
-        this.autoSwitch.setAttribute( 'aria-pressed', auto ? 'true' : 'false' );
-        this.thresholdDial.classList.toggle( 'disabled', ! auto );
-        this.thresholdDial.setAttribute( 'aria-valuenow', String( pct ) );
-        this.thresholdDialNeedle.style.transform = 'translateX(-50%) rotate(' + needleDeg + 'deg)';
-        this.thresholdDialValue.textContent = pct + '%';
+        afterburner.lamp.classList.toggle( 'on', afterburning );
+        afterburner.controls.classList.toggle( 'auto-on', auto );
+        afterburner.autoSwitch.classList.toggle( 'on', auto );
+        afterburner.autoSwitch.setAttribute( 'aria-pressed', auto ? 'true' : 'false' );
+        afterburner.thresholdDial.classList.toggle( 'disabled', ! auto );
+        afterburner.thresholdDial.setAttribute( 'aria-valuenow', String( pct ) );
+        afterburner.thresholdDialNeedle.style.transform = 'translateX(-50%) rotate(' + needleDeg + 'deg)';
+        afterburner.thresholdDialValue.textContent = pct + '%';
 
         caret.style.left = ( threshold * 100 ) + '%';
         caret.style.display = auto ? 'block' : 'none';

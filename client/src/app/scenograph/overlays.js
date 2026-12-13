@@ -49,13 +49,28 @@ export default class Overlays {
     }
 
     activate() {
-        // Heads Up Display (HUD): spatial/toast on rAF; meters on UI timer.
+        // Heads Up Display (HUD): layout/alerts on rAF; instruments on UI timer.
         l.scenograph.overlays.hud = new HeadsUpDisplay();
         l.current_scene.animation_queue.push(
-            l.scenograph.overlays.hud.animate
+            l.scenograph.overlays.hud.layout.animate
+        );
+        l.current_scene.animation_queue.push(
+            l.scenograph.overlays.hud.combatAlerts.animate
         );
         l.ui.update_queue.push( {
-            callback: 'l.scenograph.overlays.hud.update',
+            callback: 'l.scenograph.overlays.hud.instruments.update',
+            data: []
+        } );
+        l.ui.update_queue.push( {
+            callback: 'l.scenograph.overlays.hud.afterburner.update',
+            data: []
+        } );
+        l.ui.update_queue.push( {
+            callback: 'l.scenograph.overlays.hud.lockedTargets.update',
+            data: []
+        } );
+        l.ui.update_queue.push( {
+            callback: 'l.scenograph.overlays.hud.countermeasures.update',
             data: []
         } );
 
@@ -97,7 +112,8 @@ export default class Overlays {
         const drop = new Set();
 
         if ( this.hud ) {
-            drop.add( this.hud.animate );
+            drop.add( this.hud.layout.animate );
+            drop.add( this.hud.combatAlerts.animate );
             if ( this.hud.container ) {
                 this.hud.container.innerHTML = '';
             }
@@ -160,7 +176,10 @@ export default class Overlays {
         if ( l.ui && l.ui.update_queue ) {
             l.ui.update_queue = l.ui.update_queue.filter(
                 item => item.callback !== 'l.scenograph.controls.touch.weapons.update'
-                    && item.callback !== 'l.scenograph.overlays.hud.update'
+                    && item.callback !== 'l.scenograph.overlays.hud.instruments.update'
+                    && item.callback !== 'l.scenograph.overlays.hud.afterburner.update'
+                    && item.callback !== 'l.scenograph.overlays.hud.lockedTargets.update'
+                    && item.callback !== 'l.scenograph.overlays.hud.countermeasures.update'
                     && item.callback !== 'l.scenograph.overlays.sensors.refreshContactsTable'
             );
         }

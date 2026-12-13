@@ -10,7 +10,6 @@
  * Internal libs and helpers.
  */
 import l from '@/helpers/l.js';
-import { getPlayerShip } from '@/helpers/combat.js';
 import HudInstruments from '@/scenograph/overlays/heads-up-display/instruments.js';
 import HudAfterburner from '@/scenograph/overlays/heads-up-display/afterburner.js';
 import HudLockedTargets from '@/scenograph/overlays/heads-up-display/locked_targets.js';
@@ -51,63 +50,15 @@ export default class HeadsUpDisplay {
     }
 
     /**
-     * Animate hook.
-     *
-     * This method is called within the main animation loop and
-     * therefore must only reference global objects or properties.
-     *
-     * @method animate
-     * @memberof HeadsUpDisplay
-     * @global
-     * @note All references within this method should be globally accessible.
-    **/
-    animate() {
-        const hud = l.scenograph.overlays.hud;
-        if ( ! hud ) {
-            return;
-        }
-
-        hud.layout.update();
-
-        const now = ( l.current_scene && l.current_scene.stats )
-            ? l.current_scene.stats.currentTime
-            : Date.now();
-        hud.combatAlerts.update( now );
-    }
-
-    /**
-     * Update hook.
-     *
-     * This method is called within the UI setInterval updater, allowing
-     * HTML content to be updated at different rate than the 3D frame rate.
-     *
-     * @method update
-     * @memberof HeadsUpDisplay
-     * @global
-     * @note All references within this method should be globally accessible.
-    **/
-    update() {
-        const hud = l.scenograph.overlays.hud;
-        if ( ! hud ) {
-            return;
-        }
-
-        const ship = getPlayerShip();
-        if ( ! ship ) {
-            return;
-        }
-
-        hud.instruments.update( ship );
-        hud.lockedTargets.update();
-        hud.countermeasures.update();
-    }
-
-    /**
      * presentCombatAlert
      * Public entry for GameLog.update.
      */
     presentCombatAlert( events, now ) {
-        this.combatAlerts.present( events, now );
+        const hud = l.scenograph.overlays.hud;
+        if ( ! hud ) {
+            return;
+        }
+        hud.combatAlerts.present( events, now );
     }
 
 }

@@ -10,6 +10,7 @@ import {
     chargedUnitCount,
     findDrainSlot,
 } from '#/game/src/items/langeniumCrystal';
+import { getPlayerShip } from '@/helpers/combat.js';
 import { syncHullMeter } from '@/scenograph/overlays/hull_integrity.js';
 import {
     CAPACITOR_SEGMENTS,
@@ -105,14 +106,23 @@ export default class HudInstruments {
      * @global
      * @note All references within this method should be globally accessible.
     **/
-    update( ship ) {
-        const hud = this.hud;
+    update() {
+        const instruments = l.scenograph.overlays.hud
+            && l.scenograph.overlays.hud.instruments;
+        if ( ! instruments ) {
+            return;
+        }
 
-        let aspd = -this.frameToSecond( ship.airSpeed );
-        this.aspdElement.innerHTML = `AIRSPEED: ${aspd}km/h`;
+        const ship = getPlayerShip();
+        if ( ! ship ) {
+            return;
+        }
 
-        let vspd = this.frameToSecond( ship.verticalSpeed );
-        this.vspdElement.innerHTML = `VERT. SPD: ${vspd}km/h`;
+        let aspd = -instruments.frameToSecond( ship.airSpeed );
+        instruments.aspdElement.innerHTML = `AIRSPEED: ${aspd}km/h`;
+
+        let vspd = instruments.frameToSecond( ship.verticalSpeed );
+        instruments.vspdElement.innerHTML = `VERT. SPD: ${vspd}km/h`;
 
         let heading = THREE.MathUtils.radToDeg( l.scenograph.actors.player.vehicle.mesh.rotation.y );
         heading = heading % 360;
@@ -120,15 +130,15 @@ export default class HudInstruments {
             heading += 360;
         }
         heading = Math.round( 360 - heading );
-        this.headingElement.innerHTML = `HEADING: ${heading}°`;
+        instruments.headingElement.innerHTML = `HEADING: ${heading}°`;
 
         const elevation = Math.round( l.scenograph.actors.player.vehicle.mesh.position.y * 100 ) / 100;
-        this.elevationElement.innerHTML = `ELEVATION: ${elevation}m`;
+        instruments.elevationElement.innerHTML = `ELEVATION: ${elevation}m`;
 
-        this.previousPlayerHitPoints = syncHullMeter(
-            this.hullRow,
+        instruments.previousPlayerHitPoints = syncHullMeter(
+            instruments.hullRow,
             ship,
-            this.previousPlayerHitPoints
+            instruments.previousPlayerHitPoints
         );
 
         const charge = Math.max( 0, Math.min( 1, ship.capacitor ) );
@@ -136,7 +146,7 @@ export default class HudInstruments {
         const lit = Math.round( charge * CAPACITOR_SEGMENTS );
         const afterburning = Math.abs( ship.airSpeed ) > ship.cruiseForward;
         let trend = 'steady';
-        const segments = this.capacitorSegments;
+        const segments = instruments.capacitorSegments;
         let i = 0;
         const inventory = ship.inventory || null;
         const crystalCount = inventory ? chargedUnitCount( inventory ) : 0;
@@ -176,29 +186,26 @@ export default class HudInstruments {
 
         powerInUse = charge < 1 && drainSlot >= 0;
 
-        for ( i = 0; i < this.powerSegments.length; i++ ) {
-            this.powerSegments[ i ].classList.toggle( 'on', i < powerLit );
+        for ( i = 0; i < instruments.powerSegments.length; i++ ) {
+            instruments.powerSegments[ i ].classList.toggle( 'on', i < powerLit );
         }
 
-        this.capacitorPctElement.textContent = chargePct + '%';
-        this.powerPctElement.textContent = powerPct + '%';
-        this.capacitorTrend.classList.remove( 'up', 'down', 'steady' );
-        this.capacitorTrend.classList.add( trend );
-        this.capacitorElement.classList.toggle( 'draining', trend === 'down' );
-        this.capacitorElement.classList.toggle( 'charging', trend === 'up' );
-        this.capacitorElement.classList.toggle( 'empty', charge <= 0 );
-        this.capacitorElement.classList.toggle(
+        instruments.capacitorPctElement.textContent = chargePct + '%';
+        instruments.powerPctElement.textContent = powerPct + '%';
+        instruments.capacitorTrend.classList.remove( 'up', 'down', 'steady' );
+        instruments.capacitorTrend.classList.add( trend );
+        instruments.capacitorElement.classList.toggle( 'draining', trend === 'down' );
+        instruments.capacitorElement.classList.toggle( 'charging', trend === 'up' );
+        instruments.capacitorElement.classList.toggle( 'empty', charge <= 0 );
+        instruments.capacitorElement.classList.toggle(
             'low-power',
             typeof ship.isLowPower === 'function' && ship.isLowPower()
         );
-        this.pwrRow.classList.toggle( 'in-use', powerInUse );
-        this.crystalCountElement.textContent = String( crystalCount );
-        if ( this.crystalIcon ) {
-            this.crystalIcon.src = crystalCount > 0 ? CRYSTAL_ICON_CHARGED : CRYSTAL_ICON_EMPTY;
+        instruments.pwrRow.classList.toggle( 'in-use', powerInUse );
+        instruments.crystalCountElement.textContent = String( crystalCount );
+        if ( instruments.crystalIcon ) {
+            instruments.crystalIcon.src = crystalCount > 0 ? CRYSTAL_ICON_CHARGED : CRYSTAL_ICON_EMPTY;
         }
-
-        hud.afterburner.lamp.classList.toggle( 'on', afterburning );
-        hud.afterburner.update( ship );
     }
 
 }

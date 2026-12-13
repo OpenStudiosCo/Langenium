@@ -206,12 +206,14 @@ export default class HudLockedTargets {
      * @note All references within this method should be globally accessible.
     **/
     update() {
-        if ( ! this.element ) {
+        const lockedTargets = l.scenograph.overlays.hud
+            && l.scenograph.overlays.hud.lockedTargets;
+        if ( ! lockedTargets || ! lockedTargets.element ) {
             return;
         }
 
         const playerMesh = getPlayerMesh();
-        const locked = this.getLockedHostileTargets();
+        const locked = lockedTargets.getLockedHostileTargets();
         const seen = {};
         const player = l.scenograph.actors && l.scenograph.actors.player;
         const visualLockUuid = player && player.visualLockTarget
@@ -222,7 +224,7 @@ export default class HudLockedTargets {
             const target = locked[ i ];
             const uuid = target.mesh.uuid;
             seen[ uuid ] = true;
-            const card = this.ensureCard( uuid );
+            const card = lockedTargets.ensureCard( uuid );
             if ( ! card ) {
                 continue;
             }
@@ -252,11 +254,11 @@ export default class HudLockedTargets {
                 );
             }
 
-            const previous = this.hitPoints[ uuid ];
-            this.hitPoints[ uuid ] = syncHullMeter( meter, object, previous );
+            const previous = lockedTargets.hitPoints[ uuid ];
+            lockedTargets.hitPoints[ uuid ] = syncHullMeter( meter, object, previous );
         }
 
-        const stale = this.element.querySelectorAll( '.hud-locked-target' );
+        const stale = lockedTargets.element.querySelectorAll( '.hud-locked-target' );
         for ( let i = 0; i < stale.length; i++ ) {
             const card = stale[ i ];
             const uuid = card.dataset.uuid;
@@ -264,12 +266,12 @@ export default class HudLockedTargets {
                 continue;
             }
             clearHullMeter( card.querySelector( '.hull-meter' ) );
-            delete this.hitPoints[ uuid ];
+            delete lockedTargets.hitPoints[ uuid ];
             card.remove();
         }
 
-        this.element.hidden = locked.length === 0;
-        this.syncLayout();
+        lockedTargets.element.hidden = locked.length === 0;
+        lockedTargets.syncLayout();
     }
 
 }

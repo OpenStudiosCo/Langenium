@@ -161,7 +161,7 @@ export default class HudAfterburner {
                 return;
             }
             ship.autoAfterburner = ! ship.autoAfterburner;
-            afterburner.sync( ship );
+            afterburner.update( ship );
         } );
 
         let dragging = false;
@@ -228,12 +228,12 @@ export default class HudAfterburner {
             const step = 1 / CAPACITOR_SEGMENTS;
             if ( event.key === 'ArrowRight' || event.key === 'ArrowUp' ) {
                 ship.afterburnerThreshold = Math.min( 1, ship.afterburnerThreshold + step );
-                afterburner.sync( ship );
+                afterburner.update( ship );
                 event.preventDefault();
             }
             else if ( event.key === 'ArrowLeft' || event.key === 'ArrowDown' ) {
                 ship.afterburnerThreshold = Math.max( 0, ship.afterburnerThreshold - step );
-                afterburner.sync( ship );
+                afterburner.update( ship );
                 event.preventDefault();
             }
         } );
@@ -255,13 +255,21 @@ export default class HudAfterburner {
         t = Math.max( 0, Math.min( 1, t ) );
         t = Math.round( t * CAPACITOR_SEGMENTS ) / CAPACITOR_SEGMENTS;
         ship.afterburnerThreshold = t;
-        this.sync( ship );
+        this.update( ship );
     }
 
     /**
-     * sync
-     */
-    sync( ship ) {
+     * Update hook.
+     *
+     * This method is called within the UI setInterval updater, allowing
+     * HTML content to be updated at different rate than the 3D frame rate.
+     *
+     * @method update
+     * @memberof HudAfterburner
+     * @global
+     * @note All references within this method should be globally accessible.
+    **/
+    update( ship ) {
         const auto = !! ship.autoAfterburner;
         const threshold = Math.max( 0, Math.min( 1, ship.afterburnerThreshold ) );
         const pct = Math.round( threshold * 100 );

@@ -137,10 +137,17 @@ export default class HudCombatAlerts {
     }
 
     /**
-     * sync
-     * Inbound state on the animation loop (time-sensitive).
-     */
-    sync( now ) {
+     * Update hook.
+     *
+     * This method is called from the HUD animate path so inbound alerts
+     * stay aligned with the 3D frame rate.
+     *
+     * @method update
+     * @memberof HudCombatAlerts
+     * @global
+     * @note All references within this method should be globally accessible.
+    **/
+    update( now ) {
         const playerMesh = getPlayerMesh();
         const active = ( l.scenograph.objects
             && l.scenograph.objects.projectiles

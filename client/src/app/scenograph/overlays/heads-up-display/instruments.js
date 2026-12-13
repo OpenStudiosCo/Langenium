@@ -95,8 +95,16 @@ export default class HudInstruments {
     }
 
     /**
-     * update
-     */
+     * Update hook.
+     *
+     * This method is called within the UI setInterval updater, allowing
+     * HTML content to be updated at different rate than the 3D frame rate.
+     *
+     * @method update
+     * @memberof HudInstruments
+     * @global
+     * @note All references within this method should be globally accessible.
+    **/
     update( ship ) {
         const hud = this.hud;
 
@@ -190,7 +198,7 @@ export default class HudInstruments {
         }
 
         hud.afterburner.lamp.classList.toggle( 'on', afterburning );
-        hud.afterburner.sync( ship );
+        hud.afterburner.update( ship );
     }
 
 }

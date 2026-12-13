@@ -27,9 +27,17 @@ export default class HudCountermeasures {
     }
 
     /**
-     * sync
-     */
-    sync() {
+     * Update hook.
+     *
+     * This method is called within the UI setInterval updater, allowing
+     * HTML content to be updated at different rate than the 3D frame rate.
+     *
+     * @method update
+     * @memberof HudCountermeasures
+     * @global
+     * @note All references within this method should be globally accessible.
+    **/
+    update() {
         const playerMesh = getPlayerMesh();
         const actor = playerMesh && playerMesh.userData && playerMesh.userData.actor;
         if ( ! this.element || ! actor || ! actor.countermeasures ) {

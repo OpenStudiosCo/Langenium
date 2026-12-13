@@ -195,9 +195,17 @@ export default class HudLockedTargets {
     }
 
     /**
-     * sync
-     */
-    sync() {
+     * Update hook.
+     *
+     * This method is called within the UI setInterval updater, allowing
+     * HTML content to be updated at different rate than the 3D frame rate.
+     *
+     * @method update
+     * @memberof HudLockedTargets
+     * @global
+     * @note All references within this method should be globally accessible.
+    **/
+    update() {
         if ( ! this.element ) {
             return;
         }

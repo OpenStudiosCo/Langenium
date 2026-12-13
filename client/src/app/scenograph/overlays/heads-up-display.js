@@ -67,23 +67,26 @@ export default class HeadsUpDisplay {
             return;
         }
 
-        hud.layout.sync();
+        hud.layout.update();
 
         const now = ( l.current_scene && l.current_scene.stats )
             ? l.current_scene.stats.currentTime
             : Date.now();
-        hud.combatAlerts.sync( now );
+        hud.combatAlerts.update( now );
     }
 
     /**
-     * updateInstruments
-     * UI-timer instruments: speeds, hull, locked strip, CM charges, capacitor.
+     * Update hook.
      *
-     * @method updateInstruments
+     * This method is called within the UI setInterval updater, allowing
+     * HTML content to be updated at different rate than the 3D frame rate.
+     *
+     * @method update
      * @memberof HeadsUpDisplay
      * @global
-     */
-    updateInstruments() {
+     * @note All references within this method should be globally accessible.
+    **/
+    update() {
         const hud = l.scenograph.overlays.hud;
         if ( ! hud ) {
             return;
@@ -95,13 +98,13 @@ export default class HeadsUpDisplay {
         }
 
         hud.instruments.update( ship );
-        hud.lockedTargets.sync();
-        hud.countermeasures.sync();
+        hud.lockedTargets.update();
+        hud.countermeasures.update();
     }
 
     /**
      * presentCombatAlert
-     * Public entry for GameLog.pollCombat.
+     * Public entry for GameLog.update.
      */
     presentCombatAlert( events, now ) {
         this.combatAlerts.present( events, now );

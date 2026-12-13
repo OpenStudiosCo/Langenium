@@ -72,7 +72,7 @@ export default class UI {
         } );
 
         this.update_queue.push( {
-            callback: 'l.ui.gameLog.pollCombat',
+            callback: 'l.ui.gameLog.update',
             data: []
         } );
 

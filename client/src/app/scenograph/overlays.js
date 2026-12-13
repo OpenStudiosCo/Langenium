@@ -55,7 +55,7 @@ export default class Overlays {
             l.scenograph.overlays.hud.animate
         );
         l.ui.update_queue.push( {
-            callback: 'l.scenograph.overlays.hud.updateInstruments',
+            callback: 'l.scenograph.overlays.hud.update',
             data: []
         } );
 
@@ -160,7 +160,7 @@ export default class Overlays {
         if ( l.ui && l.ui.update_queue ) {
             l.ui.update_queue = l.ui.update_queue.filter(
                 item => item.callback !== 'l.scenograph.controls.touch.weapons.update'
-                    && item.callback !== 'l.scenograph.overlays.hud.updateInstruments'
+                    && item.callback !== 'l.scenograph.overlays.hud.update'
                     && item.callback !== 'l.scenograph.overlays.sensors.refreshContactsTable'
             );
         }

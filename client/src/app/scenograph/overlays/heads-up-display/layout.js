@@ -18,9 +18,17 @@ export default class HudLayout {
     }
 
     /**
-     * sync
-     */
-    sync() {
+     * Update hook.
+     *
+     * This method is called from the HUD animate path so compact chrome
+     * stays aligned with the 3D frame rate.
+     *
+     * @method update
+     * @memberof HudLayout
+     * @global
+     * @note All references within this method should be globally accessible.
+    **/
+    update() {
         const hud = this.hud;
         const aspect = l.scenograph.cameras.player.aspect;
         const portrait = aspect < 0.88;

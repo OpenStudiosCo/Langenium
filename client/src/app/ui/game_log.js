@@ -183,14 +183,19 @@ export default class GameLog {
     }
 
     /**
-     * pollCombat
-     * Sync combat events into the log; forward the batch to the HUD for alerts.
+     * Update hook.
      *
-     * @method pollCombat
+     * This method is called within the UI setInterval updater, allowing
+     * HTML content to be updated at different rate than the 3D frame rate.
+     *
+     * Syncs combat events into the log and forwards the batch to the HUD for alerts.
+     *
+     * @method update
      * @memberof GameLog
      * @global
-     */
-    pollCombat() {
+     * @note All references within this method should be globally accessible.
+    **/
+    update() {
         const events = syncCombatLog();
         const hud = l.scenograph
             && l.scenograph.overlays

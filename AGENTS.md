@@ -700,6 +700,47 @@ Understand which subsystem owns an update loop, animation queue or lifecycle bef
 
 Do not introduce elaborate optimisation machinery without a demonstrated need.
 
+### `animate` and `update` hooks
+
+Use these reserved names for queued client ticks:
+
+- `animate` — `l.current_scene.animation_queue` (every frame). 3D simulation, spatial overlays and other real-time events.
+- `update` — `l.ui.update_queue` (UI timer). DOM instruments, meters, logs and other UI elements.
+
+Do not invent alternate ticker names. Queue callbacks may lose instance `this`; resolve through `l.*` inside the hook.
+
+Document new hooks with the established headers. Reference: `heads-up-display.js`, `map.js`, `weapons.js`, `game_log.js`.
+
+```js
+/**
+ * Animate hook.
+ *
+ * This method is called within the main animation loop and
+ * therefore must only reference global objects or properties.
+ *
+ * @method animate
+ * @memberof ClassName
+ * @global
+ * @note All references within this method should be globally accessible.
+**/
+```
+
+```js
+/**
+ * Update hook.
+ *
+ * This method is called within the UI setInterval updater, allowing
+ * HTML content to be updated at different rate than the 3D frame rate.
+ *
+ * @method update
+ * @memberof ClassName
+ * @global
+ * @note All references within this method should be globally accessible.
+**/
+```
+
+If an `update` method is driven from `animate` instead of the UI timer, say so in the comment.
+
 ### Prefer understandable performance
 
 Performance matters, but optimisations should remain comprehensible.

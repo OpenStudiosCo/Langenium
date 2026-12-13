@@ -186,6 +186,7 @@
             height: 24px;
             pointer-events: none;
 
+            // Far: red → close: same magenta as the targeting reticule.
             .box {
                 box-sizing: border-box;
                 width: 100%;
@@ -197,13 +198,14 @@
 
             &.near .box {
                 animation-duration: 0.45s;
-                border-color: rgba(255, 80, 40, 1);
+                border-color: rgba(230, 40, 120, 1);
+                box-shadow: 0 0 7px rgba(220, 20, 100, 0.6);
             }
 
             &.close .box {
                 animation-duration: 0.28s;
-                border-color: rgba(255, 220, 60, 1);
-                box-shadow: 0 0 8px rgba(255, 180, 0, 0.7);
+                border-color: rgba(200, 0, 200, 1);
+                box-shadow: 0 0 8px rgba(200, 0, 200, 0.7);
             }
         }
 

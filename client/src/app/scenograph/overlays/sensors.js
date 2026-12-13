@@ -15,6 +15,8 @@ import SensorsContactFormat from '@/scenograph/overlays/sensors/contact_format.j
 import SensorsBlips from '@/scenograph/overlays/sensors/blips.js';
 import SensorsSelection from '@/scenograph/overlays/sensors/selection.js';
 import SensorsContactsTable from '@/scenograph/overlays/sensors/contacts_table.js';
+import SensorsEvents from '@/scenograph/overlays/sensors/events.js';
+import SensorsPoiMarkers from '@/scenograph/overlays/sensors/poi_markers.js';
 
 /**
  * Vendor libs and base class.
@@ -92,9 +94,11 @@ export default class Sensors {
         this.chart = new SensorsChartScene( this );
         this.rangeGuide = new SensorsSelectionGuide( this );
         this.domMarkers = new SensorsDomMarkers( this );
+        this.poiMarkers = new SensorsPoiMarkers( this );
         this.contactBlips = new SensorsBlips( this );
         this.selection = new SensorsSelection( this );
         this.contactsTable = new SensorsContactsTable( this );
+        this.events = new SensorsEvents( this );
 
         this.scene = new THREE.Scene();
         this.camera = new THREE.PerspectiveCamera( 50, 1, 0.1, 4000 );
@@ -134,7 +138,7 @@ export default class Sensors {
         this.controls.target.set( 0, 0, 0 );
         this.controls.enabled = false;
 
-        this.bindEvents();
+        this.events.bind();
         this.close();
     }
 
@@ -144,124 +148,6 @@ export default class Sensors {
     blocksInput() {
         return this.open;
     }
-
-
-    bindEvents() {
-        this._onClose = ( event ) => {
-            event.preventDefault();
-            this.close();
-        };
-
-        this._onLock = ( event ) => {
-            event.preventDefault();
-            this.selection.lockSelected();
-        };
-
-        this._pointerDownX = 0;
-        this._pointerDownY = 0;
-        this._pointerMoved = false;
-
-        this._onPointerDown = ( event ) => {
-            if ( ! this.open ) {
-                return;
-            }
-            this._pointerDownX = event.clientX;
-            this._pointerDownY = event.clientY;
-            this._pointerMoved = false;
-        };
-
-        this._onPointerMove = ( event ) => {
-            if ( ! this.open ) {
-                return;
-            }
-            const dx = event.clientX - this._pointerDownX;
-            const dy = event.clientY - this._pointerDownY;
-            if ( ( dx * dx + dy * dy ) > 16 ) {
-                this._pointerMoved = true;
-            }
-        };
-
-        this._onPointerUp = ( event ) => {
-            if ( ! this.open || this._pointerMoved ) {
-                return;
-            }
-            // Click without drag selects a blip; drag is left to OrbitControls.
-            this.selection.pickAt( event.clientX, event.clientY );
-        };
-
-        this._onKeyDown = ( event ) => {
-            if ( ! this.open ) {
-                return;
-            }
-            if ( event.key === 'Escape' ) {
-                event.preventDefault();
-                this.close();
-            }
-        };
-
-        this._onResize = () => {
-            this.chart.syncSize();
-        };
-
-        this._onContactsClick = ( event ) => {
-            if ( ! this.open ) {
-                return;
-            }
-            const row = event.target.closest( '[data-sensors-contact]' );
-            if ( ! row || ! row.dataset.uuid ) {
-                return;
-            }
-            event.preventDefault();
-            const blip = this.blips[ row.dataset.uuid ];
-            if ( blip ) {
-                this.selection.selectBlip( blip );
-            }
-        };
-
-        this._onContactsToggle = ( event ) => {
-            event.preventDefault();
-            this.contactsTable.setContactsCollapsed( ! this.contactsCollapsed );
-        };
-
-        if ( this.closeButton ) {
-            this.closeButton.addEventListener( 'click', this._onClose );
-        }
-        if ( this.lockButton ) {
-            this.lockButton.addEventListener( 'click', this._onLock );
-        }
-        if ( this.contactsToggle ) {
-            this.contactsToggle.addEventListener( 'click', this._onContactsToggle );
-        }
-        if ( this.contactsBody ) {
-            this.contactsBody.addEventListener( 'click', this._onContactsClick );
-        }
-        this._onMarkerClick = ( event ) => {
-            if ( ! this.open ) {
-                return;
-            }
-            const marker = event.target.closest( '[data-sensors-marker]' );
-            if ( ! marker || ! marker.dataset.uuid ) {
-                return;
-            }
-            event.preventDefault();
-            event.stopPropagation();
-            const blip = this.blips[ marker.dataset.uuid ];
-            if ( blip ) {
-                this.selection.selectBlip( blip );
-            }
-        };
-        if ( this.markerRoot ) {
-            this.markerRoot.addEventListener( 'click', this._onMarkerClick );
-        }
-        if ( this.canvas ) {
-            this.canvas.addEventListener( 'pointerdown', this._onPointerDown );
-            this.canvas.addEventListener( 'pointermove', this._onPointerMove );
-            this.canvas.addEventListener( 'pointerup', this._onPointerUp );
-        }
-        window.addEventListener( 'keydown', this._onKeyDown );
-        window.addEventListener( 'resize', this._onResize );
-    }
-
 
     openOverlay() {
         if ( ! this.container ) {
@@ -332,30 +218,7 @@ export default class Sensors {
 
     dispose() {
         this.close();
-
-        window.removeEventListener( 'keydown', this._onKeyDown );
-        window.removeEventListener( 'resize', this._onResize );
-
-        if ( this.closeButton ) {
-            this.closeButton.removeEventListener( 'click', this._onClose );
-        }
-        if ( this.lockButton ) {
-            this.lockButton.removeEventListener( 'click', this._onLock );
-        }
-        if ( this.contactsToggle ) {
-            this.contactsToggle.removeEventListener( 'click', this._onContactsToggle );
-        }
-        if ( this.contactsBody ) {
-            this.contactsBody.removeEventListener( 'click', this._onContactsClick );
-        }
-        if ( this.markerRoot && this._onMarkerClick ) {
-            this.markerRoot.removeEventListener( 'click', this._onMarkerClick );
-        }
-        if ( this.canvas ) {
-            this.canvas.removeEventListener( 'pointerdown', this._onPointerDown );
-            this.canvas.removeEventListener( 'pointermove', this._onPointerMove );
-            this.canvas.removeEventListener( 'pointerup', this._onPointerUp );
-        }
+        this.events.unbind();
 
         if ( this.controls ) {
             this.controls.dispose();

@@ -91,7 +91,7 @@ export default class Player {
         if ( l.scenograph.overlays && l.scenograph.overlays.axis_orbit ) {
             l.scenograph.overlays.axis_orbit.syncReleaseButton();
         }
-        const marker = document.querySelector( '#game_overlay #visual_lock_marker' );
+        const marker = document.querySelector( '#game_overlay #hud #hud-visual-lock-marker' );
         if ( marker ) {
             marker.hidden = true;
         }

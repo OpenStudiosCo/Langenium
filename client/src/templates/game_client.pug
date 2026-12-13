@@ -47,22 +47,20 @@ html(lang='en')
                     include ../assets/ui/fullscreen-enter.svg
                 span.fullscreen_icon.exit(aria-hidden='true')
                     include ../assets/ui/fullscreen-exit.svg
-            #scanner_targets
-            #visual_lock_marker(hidden aria-hidden='true')
             include ./partials/overlays/sensors.pug
         #templates
             script#scene_overview_table(type='html_template_in_a_script_tag')
                 include ./partials/ui/menus/scene_overview-table.pug
             script#scene_overview_row(type='html_template_in_a_script_tag')
                 include ./partials/ui/menus/scene_overview-row.pug
-            template#overlays_scanner_target
-                include ./partials/overlays/scanner-target.pug
             template#map_icons
                 include ./partials/overlays/map-icons.pug
             template#hud_shell
                 include ./partials/overlays/hud.pug
             template#hud_locked_target
                 include ./partials/overlays/hud_locked_target.pug
+            template#hud_scanner_target
+                include ./partials/overlays/scanner_target.pug
             template#hud_missile_incoming
                 include ./partials/overlays/missile_incoming.pug
             template#inventory_button_contents

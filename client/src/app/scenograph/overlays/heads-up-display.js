@@ -17,6 +17,7 @@ import HudLayout from '@/scenograph/overlays/heads-up-display/layout.js';
 import HudCombatAlerts from '@/scenograph/overlays/heads-up-display/combat_alerts.js';
 import HudCountermeasures from '@/scenograph/overlays/heads-up-display/countermeasures.js';
 import MissileIncoming from '@/scenograph/overlays/heads-up-display/missile_incoming.js';
+import Scanners from '@/scenograph/overlays/heads-up-display/scanners.js';
 
 export default class HeadsUpDisplay {
 
@@ -29,6 +30,7 @@ export default class HeadsUpDisplay {
     layout;
     combatAlerts;
     countermeasures;
+    scanners;
     missileIncoming;
 
     constructor() {
@@ -48,6 +50,7 @@ export default class HeadsUpDisplay {
         this.layout = new HudLayout( this );
         this.combatAlerts = new HudCombatAlerts( this );
         this.countermeasures = new HudCountermeasures( this );
+        this.scanners = new Scanners( this );
         this.missileIncoming = new MissileIncoming( this );
 
     }

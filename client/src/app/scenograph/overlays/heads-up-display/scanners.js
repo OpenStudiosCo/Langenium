@@ -1,8 +1,9 @@
 /***
  * @name            Scanners
- * @description     Presentation overlay for the shared game scanners subsystem (does not mutate world state).
- * @namespace       l.scenograph.overlays.scanners
- * @memberof        l.scenograph.overlays
+ * @description     HUD presentation for the shared game scanners subsystem
+ *                  (screen-space symbols / reticules; does not mutate world state).
+ * @namespace       l.scenograph.overlays.hud.scanners
+ * @memberof        l.scenograph.overlays.hud
  * @global
  */
 
@@ -22,11 +23,12 @@ export default class Scanners {
 
     trackedObjects;
 
-    constructor() {
+    constructor( hud ) {
+        this.hud = hud;
         this.offset = 10;
-        this.container = document.querySelector('#game_overlay #scanner_targets');
+        this.container = hud.container.querySelector( '#hud-scanner-targets' );
 
-        this.item_template = document.getElementById( 'overlays_scanner_target' ).innerHTML;
+        this.item_template = document.getElementById( 'hud_scanner_target' ).innerHTML;
 
         this.trackedObjects = {};
         this.frustum = new THREE.Frustum();
@@ -36,7 +38,7 @@ export default class Scanners {
     /**
      * Get the marker symbol.
      *
-     * @param {*} symbol 
+     * @param {*} symbol
      * @returns custom HTMLElement
      */
     getSymbolElement( symbol ) {
@@ -58,7 +60,7 @@ export default class Scanners {
 
     /**
      * Obtains the 2D screen co-ordinate for a 3D object target.
-     * 
+     *
      * @param {*} THREE.Object3D currently in the scene
      * @returns [x,y] screen space coordinates
      * @global
@@ -98,28 +100,34 @@ export default class Scanners {
     }
 
     getScreenCoordinates ( object, frustum ) {
+        const scanners = l.scenograph.overlays.hud
+            && l.scenograph.overlays.hud.scanners;
+        if ( ! scanners ) {
+            return [ 0, 0 ];
+        }
+
         const vector = new THREE.Vector3();
-        l.scenograph.overlays.scanners.getOverlayWorldPoint( object, vector );
+        scanners.getOverlayWorldPoint( object, vector );
         const inView = frustum.containsPoint( vector );
         vector.project(l.scenograph.cameras.active);
 
         let x = (vector.x * 0.5 + 0.5) * l.scenograph.width;
         let y = (1 - (vector.y * 0.5 + 0.5)) * l.scenograph.height;
 
-        if ( x < l.scenograph.overlays.scanners.offset ) {
-            x = l.scenograph.overlays.scanners.offset;
+        if ( x < scanners.offset ) {
+            x = scanners.offset;
         }
 
-        if ( y < l.scenograph.overlays.scanners.offset ) {
-            y = l.scenograph.overlays.scanners.offset;
+        if ( y < scanners.offset ) {
+            y = scanners.offset;
         }
 
-        if ( x > l.scenograph.width - l.scenograph.overlays.scanners.offset ) {
-            x = l.scenograph.width - l.scenograph.overlays.scanners.offset;
+        if ( x > l.scenograph.width - scanners.offset ) {
+            x = l.scenograph.width - scanners.offset;
         }
 
-        if ( y > l.scenograph.height - l.scenograph.overlays.scanners.offset ) {
-            y = l.scenograph.height - l.scenograph.overlays.scanners.offset;
+        if ( y > l.scenograph.height - scanners.offset ) {
+            y = l.scenograph.height - scanners.offset;
         }
 
         if ( ! inView ) {
@@ -129,18 +137,18 @@ export default class Scanners {
 
             if (Math.abs(diffX) > Math.abs(diffZ)) {
                 if ( diffX < 0 ) {
-                    x = l.scenograph.width - l.scenograph.overlays.scanners.offset;
+                    x = l.scenograph.width - scanners.offset;
                 }
                 else {
-                    x = l.scenograph.overlays.scanners.offset;
+                    x = scanners.offset;
                 }
             }
             else {
                 if ( diffZ < 0 ) {
-                    y = l.scenograph.height - l.scenograph.overlays.scanners.offset;
+                    y = l.scenograph.height - scanners.offset;
                 }
                 else {
-                    y = l.scenograph.overlays.scanners.offset;
+                    y = scanners.offset;
                 }
             }
 
@@ -151,17 +159,22 @@ export default class Scanners {
 
     /**
      * Animate hook.
-     * 
+     *
      * This method is called within the main animation loop and
      * therefore must only reference global objects or properties.
-     * 
+     *
      * @method animate
      * @memberof Scanners
      * @global
      * @note All references within this method should be globally accessible.
     **/
     animate( delta ) {
-        const scanners = l.scenograph.overlays.scanners;
+        const scanners = l.scenograph.overlays.hud
+            && l.scenograph.overlays.hud.scanners;
+        if ( ! scanners ) {
+            return;
+        }
+
         scanners._frustumMatrix.multiplyMatrices(
             l.scenograph.cameras.active.projectionMatrix,
             l.scenograph.cameras.active.matrixWorldInverse
@@ -186,7 +199,7 @@ export default class Scanners {
      * Screen-space reticle for camera visual lock (distinct from weapons-target brackets).
      */
     syncVisualLockMarker( frustum ) {
-        const marker = document.querySelector( '#game_overlay #visual_lock_marker' );
+        const marker = document.querySelector( '#game_overlay #hud #hud-visual-lock-marker' );
         if ( ! marker ) {
             return;
         }
@@ -202,7 +215,14 @@ export default class Scanners {
             return;
         }
 
-        const [ x, y ] = l.scenograph.overlays.scanners.getScreenCoordinates( mesh, frustum );
+        const scanners = l.scenograph.overlays.hud
+            && l.scenograph.overlays.hud.scanners;
+        if ( ! scanners ) {
+            marker.hidden = true;
+            return;
+        }
+
+        const [ x, y ] = scanners.getScreenCoordinates( mesh, frustum );
         marker.hidden = false;
         marker.style.left = `${x}px`;
         marker.style.top = `${y}px`;
@@ -210,14 +230,20 @@ export default class Scanners {
 
     /**
      * Animate the target in the UI overlay
-     * 
-     * @param {*} delta 
-     * @param {*} trackedObject 
-     * @param {*} frustum 
+     *
+     * @param {*} delta
+     * @param {*} trackedObject
+     * @param {*} frustum
      */
     animateTarget( delta, target, frustum ) {
-        let [ x, y ] = l.scenograph.overlays.scanners.getScreenCoordinates( target.mesh, frustum );
-        let domElement = l.scenograph.overlays.scanners.getTargetDomElement( target );
+        const scanners = l.scenograph.overlays.hud
+            && l.scenograph.overlays.hud.scanners;
+        if ( ! scanners ) {
+            return;
+        }
+
+        let [ x, y ] = scanners.getScreenCoordinates( target.mesh, frustum );
+        let domElement = scanners.getTargetDomElement( target );
 
         if ( target.scanTime > 0 ) {
             if ( target.scanTime >= 3 ) {
@@ -232,8 +258,8 @@ export default class Scanners {
                 else {
                     domElement.classList.add('tracking');
                     domElement.classList.remove('locked');
-                    domElement.classList.remove('locking');    
-                }   
+                    domElement.classList.remove('locking');
+                }
             }
 
         }
@@ -253,14 +279,19 @@ export default class Scanners {
      * Show/hide markers of objects that are respawning.
      */
     toggleRespawningTargets() {
-                
-        const overlayKeys = Object.keys(l.scenograph.overlays.scanners.trackedObjects);
+        const scanners = l.scenograph.overlays.hud
+            && l.scenograph.overlays.hud.scanners;
+        if ( ! scanners ) {
+            return;
+        }
+
+        const overlayKeys = Object.keys(scanners.trackedObjects);
         const scannerKeys = l.scenograph.actors.player.vehicle.mesh.userData.actor.scanners.targets.map(t => t.mesh.uuid);
 
         // Hide targets missing from player scanners, theoretically those are ones being relocated by the engine / respawning.
         const respawningTargets = overlayKeys.filter(k => !scannerKeys.includes(k));
         respawningTargets.map( uuid => {
-            l.scenograph.overlays.scanners.trackedObjects[ uuid ].style.display = 'none';
+            scanners.trackedObjects[ uuid ].style.display = 'none';
         } );
 
     }
@@ -269,16 +300,21 @@ export default class Scanners {
      * Remove markers for objects no longer in the scene.
      */
     removeOldTargets() {
+        const scanners = l.scenograph.overlays.hud
+            && l.scenograph.overlays.hud.scanners;
+        if ( ! scanners ) {
+            return;
+        }
 
-        for ( const uuid in l.scenograph.overlays.scanners.trackedObjects ) {
+        for ( const uuid in scanners.trackedObjects ) {
             const sceneObject = l.current_scene.scene.children.filter( mesh => mesh.uuid == uuid );
             if ( sceneObject.length == 0 ) {
                 // Remove the marker from the overlay.
-                l.scenograph.overlays.scanners.container.removeChild( l.scenograph.overlays.scanners.trackedObjects[uuid] );
+                scanners.container.removeChild( scanners.trackedObjects[uuid] );
 
                 // Delete the marker domElement from memory.
-                delete l.scenograph.overlays.scanners.trackedObjects[ uuid ];
-            }            
+                delete scanners.trackedObjects[ uuid ];
+            }
         }
 
     }
@@ -287,7 +323,13 @@ export default class Scanners {
      * Grabs or creates a Dom Element for each target.
      */
     getTargetDomElement( target ) {
-        let trackedObject = l.scenograph.overlays.scanners.trackedObjects[ target.mesh.uuid ];
+        const scanners = l.scenograph.overlays.hud
+            && l.scenograph.overlays.hud.scanners;
+        if ( ! scanners ) {
+            return null;
+        }
+
+        let trackedObject = scanners.trackedObjects[ target.mesh.uuid ];
 
         if ( ! trackedObject ) {
 
@@ -305,9 +347,9 @@ export default class Scanners {
 
             let symbol = objectIcons[ target.mesh.userData.objectClass ] || 'aircraft';
 
-            l.scenograph.overlays.scanners.trackedObjects[ target.mesh.uuid ] = l.scenograph.overlays.scanners.getSymbolElement( symbol );
-            trackedObject = l.scenograph.overlays.scanners.trackedObjects[ target.mesh.uuid ];
-            l.scenograph.overlays.scanners.container.appendChild( trackedObject );
+            scanners.trackedObjects[ target.mesh.uuid ] = scanners.getSymbolElement( symbol );
+            trackedObject = scanners.trackedObjects[ target.mesh.uuid ];
+            scanners.container.appendChild( trackedObject );
         }
 
         return trackedObject;

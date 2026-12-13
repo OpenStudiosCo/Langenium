@@ -37,7 +37,7 @@ export default class Locked {
     /**
      * Prepares a HTML row of locked targets
      * 
-     * @uses l.scenograph.overlays.scanners.trackedObjects
+     * @uses l.scenograph.overlays.hud.scanners.trackedObjects
      */
     getTargets() {
         let targetsHTML = '';
@@ -51,7 +51,13 @@ export default class Locked {
             'refineries': 'refinery-icon.png',
         }
 
-        l.scenograph.overlays.scanners.trackedObjects.forEach( target => {
+        const scanners = l.scenograph.overlays.hud
+            && l.scenograph.overlays.hud.scanners;
+        if ( ! scanners || ! scanners.trackedObjects ) {
+            return targetsHTML;
+        }
+
+        Object.values( scanners.trackedObjects ).forEach( target => {
 
             let item = JSON.parse( JSON.stringify( l.ui.targeting.locked.item_template ) );
 

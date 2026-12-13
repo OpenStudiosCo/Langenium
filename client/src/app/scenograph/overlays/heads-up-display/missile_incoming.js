@@ -78,7 +78,8 @@ export default class MissileIncoming {
             : -1;
         const inbound = missilesTargetingCached( playerMesh, active, now );
         const seen = {};
-        const scanners = l.scenograph.overlays.scanners;
+        const scanners = l.scenograph.overlays.hud
+            && l.scenograph.overlays.hud.scanners;
         // Reuse the frustum scanners built this frame (scanners.animate runs first).
         const frustum = scanners && scanners.getFrameFrustum
             ? scanners.getFrameFrustum()

@@ -13,15 +13,12 @@ import l from '@/helpers/l.js';
 import AxisOrbit from '@/scenograph/overlays/axis_orbit.js';
 import HeadsUpDisplay from '@/scenograph/overlays/heads-up-display.js';
 import Map from '@/scenograph/overlays/map.js';
-import Scanners from '@/scenograph/overlays/scanners.js';
 import Sensors from '@/scenograph/overlays/sensors.js';
 
 export default class Overlays {
     axis_orbit;
 
     hud;
-
-    scanners;
 
     sensors;
 
@@ -86,13 +83,10 @@ export default class Overlays {
             l.scenograph.overlays.sensors.animate
         );
 
-        // Scanners.
-        l.scenograph.overlays.scanners = new Scanners();
+        // HUD scanners then missile markers (markers reuse this frame's frustum).
         l.current_scene.animation_queue.push(
-            l.scenograph.overlays.scanners.animate
+            l.scenograph.overlays.hud.scanners.animate
         );
-
-        // After scanners so markers reuse this frame's frustum.
         l.current_scene.animation_queue.push(
             l.scenograph.overlays.hud.missileIncoming.animate
         );
@@ -110,6 +104,9 @@ export default class Overlays {
         if ( this.hud ) {
             drop.add( this.hud.layout.animate );
             drop.add( this.hud.combatAlerts.animate );
+            if ( this.hud.scanners ) {
+                drop.add( this.hud.scanners.animate );
+            }
             if ( this.hud.missileIncoming ) {
                 drop.add( this.hud.missileIncoming.animate );
             }
@@ -138,19 +135,6 @@ export default class Overlays {
             drop.add( this.sensors.animate );
             this.sensors.dispose();
             this.sensors = false;
-        }
-
-        if ( this.scanners ) {
-            drop.add( this.scanners.animate );
-            if ( this.scanners.container ) {
-                this.scanners.container.innerHTML = '';
-            }
-            this.scanners = false;
-        }
-
-        const lockMarker = document.querySelector( '#game_overlay #visual_lock_marker' );
-        if ( lockMarker ) {
-            lockMarker.hidden = true;
         }
 
         const player = l.scenograph.actors && l.scenograph.actors.player;

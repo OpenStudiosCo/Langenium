@@ -137,17 +137,17 @@ export default class HudCombatAlerts {
     }
 
     /**
-     * Animate hook.
+     * Update hook.
      *
-     * This method is called within the main animation loop and
-     * therefore must only reference global objects or properties.
+     * This method is called within the UI setInterval updater, allowing
+     * HTML content to be updated at different rate than the 3D frame rate.
      *
-     * @method animate
+     * @method update
      * @memberof HudCombatAlerts
      * @global
      * @note All references within this method should be globally accessible.
     **/
-    animate() {
+    update() {
         const alerts = l.scenograph.overlays.hud
             && l.scenograph.overlays.hud.combatAlerts;
         if ( ! alerts ) {

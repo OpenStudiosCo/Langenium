@@ -18,17 +18,17 @@ export default class HudLayout {
     }
 
     /**
-     * Animate hook.
+     * Update hook.
      *
-     * This method is called within the main animation loop and
-     * therefore must only reference global objects or properties.
+     * This method is called within the UI setInterval updater, allowing
+     * HTML content to be updated at different rate than the 3D frame rate.
      *
-     * @method animate
+     * @method update
      * @memberof HudLayout
      * @global
      * @note All references within this method should be globally accessible.
     **/
-    animate() {
+    update() {
         const hud = l.scenograph.overlays.hud;
         if ( ! hud ) {
             return;

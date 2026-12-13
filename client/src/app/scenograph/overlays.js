@@ -43,14 +43,16 @@ export default class Overlays {
     }
 
     activate() {
-        // Heads Up Display (HUD): layout/alerts on rAF; instruments on UI timer.
+        // Heads Up Display (HUD): instruments on UI timer; 3D-tracked markers on rAF.
         l.scenograph.overlays.hud = new HeadsUpDisplay();
-        l.current_scene.animation_queue.push(
-            l.scenograph.overlays.hud.layout.animate
-        );
-        l.current_scene.animation_queue.push(
-            l.scenograph.overlays.hud.combatAlerts.animate
-        );
+        l.ui.update_queue.push( {
+            callback: 'l.scenograph.overlays.hud.layout.update',
+            data: []
+        } );
+        l.ui.update_queue.push( {
+            callback: 'l.scenograph.overlays.hud.combatAlerts.update',
+            data: []
+        } );
         l.ui.update_queue.push( {
             callback: 'l.scenograph.overlays.hud.instruments.update',
             data: []
@@ -102,8 +104,6 @@ export default class Overlays {
         const drop = new Set();
 
         if ( this.hud ) {
-            drop.add( this.hud.layout.animate );
-            drop.add( this.hud.combatAlerts.animate );
             if ( this.hud.scanners ) {
                 drop.add( this.hud.scanners.animate );
             }
@@ -151,6 +151,8 @@ export default class Overlays {
         if ( l.ui && l.ui.update_queue ) {
             l.ui.update_queue = l.ui.update_queue.filter(
                 item => item.callback !== 'l.scenograph.controls.touch.weapons.update'
+                    && item.callback !== 'l.scenograph.overlays.hud.layout.update'
+                    && item.callback !== 'l.scenograph.overlays.hud.combatAlerts.update'
                     && item.callback !== 'l.scenograph.overlays.hud.instruments.update'
                     && item.callback !== 'l.scenograph.overlays.hud.afterburner.update'
                     && item.callback !== 'l.scenograph.overlays.hud.lockedTargets.update'

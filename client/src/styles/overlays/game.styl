@@ -247,28 +247,9 @@
             right: 31.25dvw;
         }
 
-        &-missile-warning {
+        &-combat-alert {
             position: absolute;
             top: 18%;
-            left: 50%;
-            transform: translateX(-50%);
-            z-index: 3;
-            pointer-events: none;
-            color: rgb(255, 70, 60);
-            font-family: monospace;
-            font-size: 0.95rem;
-            letter-spacing: 0.22em;
-            text-shadow: 0 0 6px rgba(0, 0, 0, 0.9);
-            animation: hud-missile-warning-pulse 0.55s ease-in-out infinite;
-
-            &[hidden] {
-                display: none;
-            }
-        }
-
-        &-combat-feedback {
-            position: absolute;
-            top: 22.5%;
             left: 50%;
             transform: translateX(-50%);
             z-index: 3;
@@ -278,6 +259,13 @@
             font-size: 0.78rem;
             letter-spacing: 0.18em;
             text-shadow: 0 0 6px rgba(0, 0, 0, 0.9);
+
+            &.inbound {
+                color: rgb(255, 70, 60);
+                font-size: 0.95rem;
+                letter-spacing: 0.22em;
+                animation: hud-combat-alert-inbound-pulse 0.55s ease-in-out infinite;
+            }
 
             &[hidden] {
                 display: none;
@@ -2290,7 +2278,7 @@
     }
 }
 
-@keyframes hud-missile-warning-pulse {
+@keyframes hud-combat-alert-inbound-pulse {
     0%, 100% {
         opacity: 0.4;
     }

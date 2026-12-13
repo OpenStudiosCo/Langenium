@@ -26,9 +26,7 @@ import {
     isHostileLockable,
 } from '@/helpers/combat.js';
 import { missilesTargetingCached } from '#/game/src/combat/threats';
-import { drainCombatEvents } from '#/game/src/combat/events';
 import { combatantDisplayName } from '#/game/src/objects/naming';
-import { appendCombatEventsToLog } from '@/ui/game_log/combat.js';
 
 /**
  * Vendor libs and base class.
@@ -76,10 +74,11 @@ export default class HeadsUpDisplay {
             } );
         }
 
-        this.missileWarningElement = this.container.querySelector( '#hud-missile-warning' );
-        this.combatFeedbackElement = this.container.querySelector( '#hud-combat-feedback' );
-        this.combatFeedbackUntil = 0;
-        this.combatFeedbackPriority = 0;
+        this.combatAlertElement = this.container.querySelector( '#hud-combat-alert' );
+        this.combatAlertMessage = null;
+        this.combatAlertUntil = 0;
+        this.combatAlertPriority = 0;
+        this.combatAlertInbound = false;
         this.countermeasuresElement = this.container.querySelector( '#hud-countermeasures' );
         this.cmChargesElement = this.countermeasuresElement
             ? this.countermeasuresElement.querySelector( '.cm-charges' )
@@ -642,8 +641,7 @@ export default class HeadsUpDisplay {
         const now = ( l.current_scene && l.current_scene.stats )
             ? l.current_scene.stats.currentTime
             : Date.now();
-        hud.consumeCombatEvents( now );
-        hud.syncInboundWarning( now );
+        hud.syncCombatAlert( now );
     }
 
     /**
@@ -759,25 +757,55 @@ export default class HeadsUpDisplay {
     }
 
     /**
-     * Show a short combat toast. Higher priority replaces lower.
-     * Priorities: diverted(3) > intercepted(2) > deployed(1)
+     * showCombatAlert
+     * Priorities: diverted(3) > intercepted(2) > deployed(1). Inbound always wins while active.
      */
-    showCombatFeedback( message, priority, durationMs, now ) {
-        if ( ! this.combatFeedbackElement ) {
+    showCombatAlert( message, priority, durationMs, now ) {
+        if ( now < this.combatAlertUntil && priority < this.combatAlertPriority ) {
             return;
         }
-        if ( now < this.combatFeedbackUntil && priority < this.combatFeedbackPriority ) {
-            return;
-        }
-        this.combatFeedbackElement.textContent = message;
-        this.combatFeedbackElement.hidden = false;
-        this.combatFeedbackElement.dataset.kind = message;
-        this.combatFeedbackUntil = now + durationMs;
-        this.combatFeedbackPriority = priority;
+        this.combatAlertMessage = message;
+        this.combatAlertUntil = now + durationMs;
+        this.combatAlertPriority = priority;
+        this.renderCombatAlert( now );
     }
 
     /**
-     * True when a combat event name refers to the local player craft.
+     * renderCombatAlert
+     * Inbound takes the slot; otherwise the timed event message.
+     */
+    renderCombatAlert( now ) {
+        const el = this.combatAlertElement;
+        if ( ! el ) {
+            return;
+        }
+
+        if ( this.combatAlertInbound ) {
+            el.hidden = false;
+            el.textContent = 'MISSILE INBOUND';
+            el.dataset.kind = 'inbound';
+            el.classList.add( 'inbound' );
+            el.setAttribute( 'aria-live', 'assertive' );
+            return;
+        }
+
+        el.classList.remove( 'inbound' );
+        el.setAttribute( 'aria-live', 'polite' );
+
+        if ( this.combatAlertMessage && now < this.combatAlertUntil ) {
+            el.hidden = false;
+            el.textContent = this.combatAlertMessage;
+            el.dataset.kind = this.combatAlertMessage;
+            return;
+        }
+
+        this.combatAlertMessage = null;
+        this.combatAlertPriority = 0;
+        el.hidden = true;
+    }
+
+    /**
+     * isLocalPlayerCombatName
      */
     isLocalPlayerCombatName( name ) {
         if ( ! name ) {
@@ -787,7 +815,8 @@ export default class HeadsUpDisplay {
     }
 
     /**
-     * HUD toasts are player-facing; the combat log still records every event.
+     * eventConcernsLocalPlayer
+     * Alert filter only — the game log records every event upstream.
      */
     eventConcernsLocalPlayer( event ) {
         const payload = event && event.payload ? event.payload : {};
@@ -801,32 +830,23 @@ export default class HeadsUpDisplay {
         return false;
     }
 
-    consumeCombatEvents( now ) {
-        const events = drainCombatEvents();
-        appendCombatEventsToLog( events );
+    /**
+     * presentCombatAlert
+     * Timed alerts from a batch already synced into the log.
+     */
+    presentCombatAlert( events, now ) {
+        const batch = events || [];
 
-        if (
-            events.length > 0
-            && l.config
-            && l.config.settings
-            && l.config.settings.debugCombat
-        ) {
-            console.debug( '[combat:events]', events.map( ( event ) => ( {
-                type: event.type,
-                payload: event.payload,
-            } ) ) );
-        }
-
-        for ( let i = 0; i < events.length; i++ ) {
-            const event = events[ i ];
+        for ( let i = 0; i < batch.length; i++ ) {
+            const event = batch[ i ];
             if ( ! this.eventConcernsLocalPlayer( event ) ) {
                 continue;
             }
             if ( event.type === 'missile_diverted' ) {
-                this.showCombatFeedback( 'MISSILE DIVERTED', 3, 1800, now );
+                this.showCombatAlert( 'MISSILE DIVERTED', 3, 1800, now );
             }
             else if ( event.type === 'decoy_intercepted' ) {
-                this.showCombatFeedback( 'DECOY HIT', 2, 1400, now );
+                this.showCombatAlert( 'DECOY HIT', 2, 1400, now );
             }
             else if ( event.type === 'countermeasure_deployed' ) {
                 const diverted = event.payload && event.payload.diverted
@@ -834,21 +854,19 @@ export default class HeadsUpDisplay {
                     : 0;
                 // Only announce deploy when nothing was diverted — otherwise DIVERTED wins.
                 if ( diverted <= 0 ) {
-                    this.showCombatFeedback( 'COUNTERMEASURE DEPLOYED', 1, 1200, now );
+                    this.showCombatAlert( 'COUNTERMEASURE DEPLOYED', 1, 1200, now );
                 }
             }
         }
 
-        if ( this.combatFeedbackElement && now >= this.combatFeedbackUntil ) {
-            this.combatFeedbackElement.hidden = true;
-            this.combatFeedbackPriority = 0;
-        }
+        this.renderCombatAlert( now );
     }
 
     /**
-     * Inbound banner on the animation loop (time-sensitive).
+     * syncCombatAlert
+     * Inbound state on the animation loop (time-sensitive).
      */
-    syncInboundWarning( now ) {
+    syncCombatAlert( now ) {
         const playerMesh = this.getPlayerMesh();
         const active = ( l.scenograph.objects
             && l.scenograph.objects.projectiles
@@ -857,11 +875,8 @@ export default class HeadsUpDisplay {
             ? l.scenograph.objects.projectiles.missile.active
             : [];
         const inbound = missilesTargetingCached( playerMesh, active, now );
-
-        if ( this.missileWarningElement ) {
-            this.missileWarningElement.hidden = inbound.length === 0;
-            this.missileWarningElement.classList.toggle( 'active', inbound.length > 0 );
-        }
+        this.combatAlertInbound = inbound.length > 0;
+        this.renderCombatAlert( now );
 
         if (
             l.config

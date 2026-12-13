@@ -1,10 +1,12 @@
 /**
  * @name            game_log/combat
- * @description     Format game-core combat events into game-log lines
+ * @description     Format and sync game-core combat events into the session log
  * @namespace       l.ui.gameLog
  * @memberof        l.ui.gameLog
  */
 
+import l from '@/helpers/l.js';
+import { drainCombatEvents } from '#/game/src/combat/events';
 import {
     textPart,
     namePart,
@@ -113,7 +115,7 @@ export function formatCombatLogLine( event ) {
 }
 
 /**
- * Append formatted combat lines to the session game log.
+ * appendCombatEventsToLog
  *
  * @param {Array} events
  */
@@ -121,7 +123,7 @@ export function appendCombatEventsToLog( events ) {
     if ( ! events || ! events.length ) {
         return;
     }
-    if ( typeof l === 'undefined' || ! l.ui || ! l.ui.gameLog ) {
+    if ( ! l.ui || ! l.ui.gameLog ) {
         return;
     }
 
@@ -131,4 +133,29 @@ export function appendCombatEventsToLog( events ) {
             l.ui.gameLog.appendCombat( entry );
         }
     }
+}
+
+/**
+ * syncCombatLog
+ * Drain the combat event queue into the session log.
+ *
+ * @returns {Array}
+ */
+export function syncCombatLog() {
+    const events = drainCombatEvents();
+    appendCombatEventsToLog( events );
+
+    if (
+        events.length > 0
+        && l.config
+        && l.config.settings
+        && l.config.settings.debugCombat
+    ) {
+        console.debug( '[combat:events]', events.map( ( event ) => ( {
+            type: event.type,
+            payload: event.payload,
+        } ) ) );
+    }
+
+    return events;
 }

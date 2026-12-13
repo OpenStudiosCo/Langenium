@@ -71,6 +71,11 @@ export default class UI {
             data: []
         } );
 
+        this.update_queue.push( {
+            callback: 'l.ui.gameLog.pollCombat',
+            data: []
+        } );
+
         // /**
         //  * @todo: v7: Remove this code after confirmed reference not needed
         //  */

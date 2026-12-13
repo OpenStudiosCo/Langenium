@@ -6,6 +6,7 @@
  * @global
  */
 
+import l from '@/helpers/l.js';
 import {
     MAX_ENTRIES,
     isPinnedToBottom,
@@ -26,6 +27,7 @@ import {
     normaliseCompactFilter,
     normaliseFullTab,
 } from '@/ui/game_log/filters.js';
+import { syncCombatLog } from '@/ui/game_log/combat.js';
 
 export default class GameLog {
 
@@ -178,6 +180,30 @@ export default class GameLog {
                 buildEmphasisedRow( row, entry.plain, entry.parts );
             },
         } );
+    }
+
+    /**
+     * pollCombat
+     * Sync combat events into the log; forward the batch to the HUD for alerts.
+     *
+     * @method pollCombat
+     * @memberof GameLog
+     * @global
+     */
+    pollCombat() {
+        const events = syncCombatLog();
+        const hud = l.scenograph
+            && l.scenograph.overlays
+            && l.scenograph.overlays.hud;
+
+        if ( ! hud || typeof hud.presentCombatAlert !== 'function' ) {
+            return;
+        }
+
+        const now = ( l.current_scene && l.current_scene.stats )
+            ? l.current_scene.stats.currentTime
+            : Date.now();
+        hud.presentCombatAlert( events, now );
     }
 
     /**

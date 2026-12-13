@@ -462,7 +462,7 @@ export default class Player {
                 l.scenograph.modes.multiplayer.socket.emit( 'input', ship.controls );
             }
 
-            // Scanners / weapons / CM advance in world.flight.step (after controls).
+            // Scanners / weapons / CM advance via actor.update in world.flight.step (after controls).
         }
 
         // Mesh/camera present after world.step — see presentFlight().

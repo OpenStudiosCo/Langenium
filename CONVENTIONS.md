@@ -631,18 +631,22 @@ Do not introduce elaborate optimisation machinery without a demonstrated need.
 
 ### `animate` and `update` hooks
 
-Use these reserved names for queued client ticks:
+Use these reserved names for ticks. The distinction is the clock that drives them:
 
-- `animate` — `l.current_scene.animation_queue` (every frame). 3D simulation, spatial overlays and other real-time events.
-- `update` — `l.ui.update_queue` (UI timer). DOM instruments, meters, logs and other UI elements.
+- `animate` — the client frame loop (`requestAnimationFrame` / `l.current_scene.animation_queue`). 3D game environment, spatial overlays and other real-time visuals.
+- `update` — a timer (`setTimeout` / `setInterval`), including `l.ui.update_queue` and the game `World` loop. Game world simulation and UI instruments.
+
+`update` keeps that meaning in both the client and `game/`. Prefer `update` over `animate` for simulation work in `game/`.
 
 Do not invent alternate ticker names.
 
-Register each tick as its own queue callback under the parent `l.*` path (for example `l.scenograph.overlays.hud.instruments.update`). Do not fan out from a parent `update` / `animate` wrapper.
+On the client, register each tick as its own queue callback under the parent `l.*` path (for example `l.scenograph.overlays.hud.instruments.update`). Do not fan out from a parent `update` or `animate` wrapper.
 
-Queue runners invoke those methods without a reliable instance `this`, so resolve state through `l.*` inside the hook.
+Queue runners may lose instance `this`. Resolve state through `l.*` inside the hook.
 
-Reference: HUD subsystems under `heads-up-display/`, `map.js`, `weapons.js`, `game_log.js`.
+Where a client-frame integrator must stay vsync-aligned, `step` remains acceptable — for example `World.step` advancing flight and missiles. Prefer migrating simulation behaviour onto `update` rather than introducing new `animate` hooks in `game/`.
+
+Document new hooks with the established headers. Reference: HUD subsystems under `heads-up-display/`, `map.js`, `weapons.js`, `game_log.js`, and game actors such as `BaseActor.update`.
 
 ```js
 /**
@@ -662,13 +666,12 @@ Reference: HUD subsystems under `heads-up-display/`, `map.js`, `weapons.js`, `ga
 /**
  * Update hook.
  *
- * This method is called within the UI setInterval updater, allowing
- * HTML content to be updated at different rate than the 3D frame rate.
+ * This method is called from a timer (UI setInterval or game World
+ * setTimeout), allowing simulation or HTML content to advance at a
+ * different rate than the 3D frame rate.
  *
  * @method update
  * @memberof ClassName
- * @global
- * @note All references within this method should be globally accessible.
 **/
 ```
 

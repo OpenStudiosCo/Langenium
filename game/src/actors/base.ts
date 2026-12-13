@@ -113,19 +113,17 @@ export default class BaseActor {
     }
 
     /**
-     * Animate hook.
-     * 
-     * This method is called within the main game loop.
-     * 
-     * The game client and server call this function to update game systems.
-     * 
-     * @method animate
+     * Update hook.
+     *
+     * Advances shared sim systems for this actor (scanners, weapons, CM).
+     * Called from the flight integrator each tick.
+     *
+     * @method update
      * @memberof BaseActor
-     * @global
     **/
-    animate( delta ) {
-        this.scanners.animate( delta );
-        this.weapons.animate( delta );
+    update( delta ) {
+        this.scanners.update( delta );
+        this.weapons.update( delta );
         this.updateCountermeasures( delta );
     }
 

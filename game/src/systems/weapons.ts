@@ -51,7 +51,7 @@ export default class Weapons extends BaseSystem {
         return parseInt( this.getCombatNow() ) >= parseInt( this.last ) + parseInt( this.timeout );
     }
 
-    animate( delta ) {
+    update( delta ) {
         if ( ! this.ready() ) {
             return;
         }

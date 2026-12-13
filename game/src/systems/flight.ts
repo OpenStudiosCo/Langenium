@@ -118,8 +118,8 @@ export default class Flight {
             }
 
             // Shared sim systems (scanners, weapons, countermeasures, AI defence).
-            if ( entry.actor && typeof entry.actor.animate === 'function' ) {
-                entry.actor.animate( dt );
+            if ( entry.actor && typeof entry.actor.update === 'function' ) {
+                entry.actor.update( dt );
             }
 
             if ( entry.mode === 'control' ) {

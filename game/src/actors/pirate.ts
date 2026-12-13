@@ -158,8 +158,8 @@ export default class Pirate extends BaseActor {
         return true;
     }
 
-    animate( delta ) {
-        super.animate( delta );
+    update( delta ) {
+        super.update( delta );
 
         this.updateDefence( delta );
         this.updateCombatSteering();

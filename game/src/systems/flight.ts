@@ -4,8 +4,8 @@
  * World-owned aircraft simulation: craft registry, control vs steered modes,
  * and collision resolve via Flight.collisions.
  *
- * Advances from World.update. Client writes controls / YUKA proposals;
- * presentation syncs committed pose afterward.
+ * Advances from World.update (invoked by the client frame loop today; a
+ * future server can call the same World.update from its own tick).
  */
 
 import Collisions, { StructureRaycast } from './flight/collisions';

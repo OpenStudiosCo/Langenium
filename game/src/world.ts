@@ -1,7 +1,7 @@
 /**
  * Game World class
  *
- * Loads and runs simulations of game scenes
+ * Loads game scenes and exposes update() for the host to tick.
  *
  */
 // @todo: allow dynamic loading of other scenes.
@@ -51,9 +51,6 @@ export default class World {
      */
     public missiles: Missiles;
 
-    private accumulator = 0;
-    private running = false;
-
     constructor( sceneName: string ) {
         if ( sceneName === 'Overworld' ) {
             this.initialise( Overworld );
@@ -63,7 +60,8 @@ export default class World {
     /**
      * Initialise game world instance.
      *
-     * Parses config and builds a self updating virtual world simulation.
+     * Parses config and builds the simulation. The host (client or server)
+     * is responsible for calling update() on its own clock.
      *
      * @todo:
      * - load abstract scene definition file overworld.yml and parse it
@@ -83,13 +81,7 @@ export default class World {
         this.flight = new Flight();
         this.missiles = new Missiles();
 
-        this.lastUpdateTime = performance.now();
-        this.fixedDelta = 16; // ~60 FPS for logic
-
-
         this.load();
-        this.start();
-
     }
 
     load() {
@@ -252,42 +244,23 @@ export default class World {
         return hangarInstance && hangarInstance.config ? hangarInstance.config : null;
     }
 
-    start() {
-        this.running = true;
-        this.lastUpdateTime = performance.now();
+    /**
+     * Simulation tick — flight, missiles, hangar/person.
+     * Hosts call this on their own clock (client frame loop or server tick).
+     *
+     * @param deltaSeconds Seconds since the previous tick.
+     */
+    update( deltaSeconds: number = 1 / 60 ) {
+        const dtSec = ( deltaSeconds > 0 ) ? deltaSeconds : 1 / 60;
+        // Person / hangar path historically receives milliseconds.
+        const dtMs = dtSec * 1000;
 
-        const loop = () => {
-            if (!this.running) return;
-
-            const now = performance.now();
-            const frameTime = now - this.lastUpdateTime;
-            this.lastUpdateTime = now;
-
-            // Prevent spiral of death
-            this.accumulator += Math.min(frameTime, 250);
-
-            while (this.accumulator >= this.fixedDelta) {
-                this.update();
-                this.accumulator -= this.fixedDelta;
+        for ( const actorInstance of this.instance.actors.values() ) {
+            if ( actorInstance.actor ) {
+                actorInstance.actor.update( dtMs );
             }
-
-            setTimeout(loop, 0);
-        };
-
-        loop();
-    }
-
-    stop() {
-        this.running = false;
-    }
-
-    update() {
-        for (const actorInstance of this.instance.actors.values()) {
-            if (actorInstance.actor) {
-                actorInstance.actor.update(this.fixedDelta);
-            }
-            if (actorInstance.object) {
-                actorInstance.object.update(this.fixedDelta);
+            if ( actorInstance.object ) {
+                actorInstance.object.update( dtMs );
                 const controls = actorInstance.actor.controls;
                 if (
                     controls.forward
@@ -295,20 +268,18 @@ export default class World {
                     || controls.strafeLeft
                     || controls.strafeRight
                 ) {
-                    this.checkHangarCollisions(actorInstance);
+                    this.checkHangarCollisions( actorInstance );
                 }
             }
         }
 
-        // Flight and missiles use seconds; fixedDelta is milliseconds.
-        const deltaSeconds = this.fixedDelta / 1000;
         const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
 
         if ( this.flight && typeof this.flight.update === 'function' ) {
-            this.flight.update( deltaSeconds );
+            this.flight.update( dtSec );
         }
         if ( this.missiles && typeof this.missiles.update === 'function' ) {
-            this.missiles.update( deltaSeconds, now );
+            this.missiles.update( dtSec, now );
         }
     }
 

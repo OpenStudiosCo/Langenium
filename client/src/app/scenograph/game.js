@@ -2,11 +2,10 @@
  * @name            Game
  * @description     Client bridge between scenograph and shared game simulation.
  *                  Director loads and interprets the simulation as scenery;
- *                  Game wires live runtime I/O into game actors.
+ *                  Game wires live runtime I/O into game actors and hosts
+ *                  World.update from the client frame loop.
  * @namespace       l.scenograph.game
  * @memberof        l.scenograph
- *
- * @todo: v7 Consolidate live I/O bridging here; World.update owns simulation.
  */
 
 import l from '@/helpers/l.js';
@@ -106,6 +105,27 @@ export default class Game {
             return;
         }
         actor.setCombatPorts( this.createActorBridge() );
+    }
+
+    /**
+     * Animate hook.
+     *
+     * Hosts game-core World.update on the client frame loop so simulation
+     * stays realtime. A future server can call the same World.update from
+     * its own tick instead.
+     *
+     * @method animate
+     * @memberof Game
+     * @global
+     * @note All references within this method should be globally accessible.
+     */
+    animate( delta ) {
+        const world = l.current_scene && l.current_scene.world;
+        if ( ! world || typeof world.update !== 'function' ) {
+            return;
+        }
+
+        world.update( delta );
     }
 
 }

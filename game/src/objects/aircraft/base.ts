@@ -48,7 +48,7 @@ export default class BaseAircraft {
     public startPosition:   Vec3 = { x: 0, y: 8.5, z: 0 };
     public rotation:        Vec3 = { x: 0, y: 0, z: 0 };
     /**
-     * Client presentation pose after predict + reconcile toward World authority.
+     * Client presentation pose after Flight predict + reconcile toward authority.
      * Mesh reads these when set; sim systems always use position / rotation.
      */
     public presentPosition: Vec3 | null = null;

@@ -634,11 +634,11 @@ Do not introduce elaborate optimisation machinery without a demonstrated need.
 Use these reserved names for ticks. The distinction is the clock that drives them:
 
 - `animate` — the client frame loop (`requestAnimationFrame` / `l.current_scene.animation_queue`). 3D game environment, spatial overlays and other real-time visuals.
-- `update` — a timer (`setTimeout` / `setInterval`), including `l.ui.update_queue` and the game `World` loop. Game world simulation and UI instruments.
+- `update` — simulation and UI instruments. On the client UI this is often a timer (`setTimeout` / `setInterval` / `l.ui.update_queue`). In `game/`, `update` is the sim tick method; hosts call it on their own clock.
 
 `update` keeps that meaning in both the client and `game/`. Prefer `update` over `animate` for simulation work in `game/`.
 
-Do not invent alternate ticker names.
+Game core does not own a timer. Hosts call `World.update` — today the client does so from `l.scenograph.game.animate`; a future server can use its own tick. That is the host driving `update`, not simulation living in `animate`. Do not invent alternate ticker names.
 
 On the client, register each tick as its own queue callback under the parent `l.*` path (for example `l.scenograph.overlays.hud.instruments.update`). Do not fan out from a parent `update` or `animate` wrapper.
 
@@ -664,9 +664,8 @@ Document new hooks with the established headers. Reference: HUD subsystems under
 /**
  * Update hook.
  *
- * This method is called from a timer (UI setInterval or game World
- * setTimeout), allowing simulation or HTML content to advance at a
- * different rate than the 3D frame rate.
+ * This method advances simulation or HTML content. UI hooks are often
+ * driven by setInterval; game-core World.update is called by the host.
  *
  * @method update
  * @memberof ClassName

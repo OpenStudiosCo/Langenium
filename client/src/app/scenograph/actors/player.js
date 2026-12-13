@@ -465,12 +465,12 @@ export default class Player {
             // Scanners / weapons / CM advance via actor.update in World.update (Flight).
         }
 
-        // Mesh/camera present from World state — see presentFlight().
+        // Mesh/camera present after game.animate → World.update — see presentFlight().
     }
 
     /**
-     * Copy committed Flight pose to the mesh and chase camera.
-     * Called from scenograph.animate; sim advances on World.update.
+     * Copy Flight presentation pose to the mesh and chase camera.
+     * Called from scenograph.animate after l.scenograph.game.animate.
      */
     presentFlight( delta ) {
         if ( ! this.vehicle || ! this.vehicle.mesh.userData.object ) {

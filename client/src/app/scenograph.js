@@ -249,8 +249,7 @@ export default class Scenograph {
 
         if ( l.current_scene.started ) {
 
-            // objects.animate syncs meshes to World.update state — run after
-            // controls / YUKA proposals so presentation matches sim.
+            // objects.animate syncs meshes after game-core World.update.
             const objectsAnimate = l.scenograph.objects
                 && l.scenograph.objects.animate;
 
@@ -271,7 +270,11 @@ export default class Scenograph {
             // YUKA proposes NPC poses into aircraft.nextPosition for Flight.update.
             l.scenograph.entityManager.update( delta );
 
-            // Flight / missiles advance on World.update; client only presents.
+            // Client hosts World.update here; presentation follows.
+            if ( l.scenograph.game && typeof l.scenograph.game.animate === 'function' ) {
+                l.scenograph.game.animate( delta );
+            }
+
             const player = l.scenograph.actors && l.scenograph.actors.player;
             if ( player && typeof player.presentFlight === 'function' ) {
                 player.presentFlight( delta );

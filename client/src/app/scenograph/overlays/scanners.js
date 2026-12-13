@@ -91,7 +91,7 @@ export default class Scanners {
     }
 
     /**
-     * Camera frustum for this animation frame (shared with missile warnings).
+     * Camera frustum for this animation frame (shared with missile incoming markers).
      */
     getFrameFrustum() {
         return this.frustum;

@@ -9,7 +9,7 @@ import l from '@/helpers/l.js';
 import {
     clearHullMeter,
     syncHullMeter,
-} from '@/scenograph/overlays/hull_integrity.js';
+} from '@/scenograph/overlays/heads-up-display/hull_integrity.js';
 import {
     contactDisplayName,
     formatCombatDistance,

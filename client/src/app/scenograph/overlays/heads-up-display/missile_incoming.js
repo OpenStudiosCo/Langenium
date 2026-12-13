@@ -1,8 +1,8 @@
 /***
- * @name            MissileWarnings
+ * @name            MissileIncoming
  * @description     Screen-space squares for inbound hostile missiles.
- * @namespace       l.scenograph.overlays.missile_warnings
- * @memberof        l.scenograph.overlays
+ * @namespace       l.scenograph.overlays.hud.missileIncoming
+ * @memberof        l.scenograph.overlays.hud
  * @global
  */
 
@@ -13,11 +13,12 @@ import l from '@/helpers/l.js';
 import { getPlayerMesh } from '@/helpers/combat.js';
 import { isHostileMissile, missilesTargetingCached } from '#/game/src/combat/threats';
 
-export default class MissileWarnings {
+export default class MissileIncoming {
 
-    constructor() {
-        this.container = document.querySelector( '#game_overlay #missile_warnings' );
-        this.item_template = document.getElementById( 'overlays_missile_warning' ).innerHTML;
+    constructor( hud ) {
+        this.hud = hud;
+        this.container = hud.container.querySelector( '#hud-missile-incoming' );
+        this.item_template = document.getElementById( 'hud_missile_incoming' ).innerHTML;
         this.markers = {};
         this.offset = 10;
     }
@@ -54,12 +55,17 @@ export default class MissileWarnings {
      * therefore must only reference global objects or properties.
      *
      * @method animate
-     * @memberof MissileWarnings
+     * @memberof MissileIncoming
      * @global
      * @note All references within this method should be globally accessible.
     **/
     animate( delta ) {
-        const warnings = l.scenograph.overlays.missile_warnings;
+        const incoming = l.scenograph.overlays.hud
+            && l.scenograph.overlays.hud.missileIncoming;
+        if ( ! incoming ) {
+            return;
+        }
+
         const playerMesh = getPlayerMesh();
         const active = l.scenograph.objects
             && l.scenograph.objects.projectiles
@@ -89,9 +95,9 @@ export default class MissileWarnings {
             }
             seen[ missile.uuid ] = true;
 
-            const marker = warnings.ensureMarker( missile.uuid );
-            let x = warnings.offset;
-            let y = warnings.offset;
+            const marker = incoming.ensureMarker( missile.uuid );
+            let x = incoming.offset;
+            let y = incoming.offset;
             if (
                 frustum
                 && scanners
@@ -122,11 +128,11 @@ export default class MissileWarnings {
             marker.style.top = `${ y - 12 }px`;
         }
 
-        const uuids = Object.keys( warnings.markers );
+        const uuids = Object.keys( incoming.markers );
         for ( i = 0; i < uuids.length; i++ ) {
             const uuid = uuids[ i ];
             if ( ! seen[ uuid ] ) {
-                warnings.removeMarker( uuid );
+                incoming.removeMarker( uuid );
             }
         }
     }

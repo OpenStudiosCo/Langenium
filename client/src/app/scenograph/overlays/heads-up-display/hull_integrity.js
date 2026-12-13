@@ -1,8 +1,8 @@
 /***
  * @name            Hull Integrity
  * @description     Shared helpers for displaying aircraft hull integrity meters.
- * @namespace       l.scenograph.overlays
- * @memberof        l.scenograph.overlays
+ * @namespace       l.scenograph.overlays.hud
+ * @memberof        l.scenograph.overlays.hud
  */
 
 export const DEFAULT_MAX_HIT_POINTS = 100;

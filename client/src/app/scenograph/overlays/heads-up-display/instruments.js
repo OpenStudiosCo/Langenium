@@ -11,7 +11,7 @@ import {
     findDrainSlot,
 } from '#/game/src/items/langeniumCrystal';
 import { getPlayerShip } from '@/helpers/combat.js';
-import { syncHullMeter } from '@/scenograph/overlays/hull_integrity.js';
+import { syncHullMeter } from '@/scenograph/overlays/heads-up-display/hull_integrity.js';
 import {
     CAPACITOR_SEGMENTS,
     CRYSTAL_ICON_CHARGED,

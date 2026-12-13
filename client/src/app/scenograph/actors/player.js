@@ -462,15 +462,15 @@ export default class Player {
                 l.scenograph.modes.multiplayer.socket.emit( 'input', ship.controls );
             }
 
-            // Scanners / weapons / CM advance via actor.update in world.flight.step (after controls).
+            // Scanners / weapons / CM advance via actor.update in World.update (Flight).
         }
 
-        // Mesh/camera present after world.step — see presentFlight().
+        // Mesh/camera present from World state — see presentFlight().
     }
 
     /**
      * Copy committed Flight pose to the mesh and chase camera.
-     * Called from scenograph.animate after world.step.
+     * Called from scenograph.animate; sim advances on World.update.
      */
     presentFlight( delta ) {
         if ( ! this.vehicle || ! this.vehicle.mesh.userData.object ) {

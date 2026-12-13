@@ -644,8 +644,6 @@ On the client, register each tick as its own queue callback under the parent `l.
 
 Queue runners may lose instance `this`. Resolve state through `l.*` inside the hook.
 
-Where a client-frame integrator must stay vsync-aligned, `step` remains acceptable — for example `World.step` advancing flight and missiles. Prefer migrating simulation behaviour onto `update` rather than introducing new `animate` hooks in `game/`.
-
 Document new hooks with the established headers. Reference: HUD subsystems under `heads-up-display/`, `map.js`, `weapons.js`, `game_log.js`, and game actors such as `BaseActor.update`.
 
 ```js

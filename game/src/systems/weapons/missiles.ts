@@ -32,7 +32,7 @@ export default class Missiles {
     public active: MissileProjectile[] = [];
 
     /**
-     * Projectiles removed during the most recent step (for client VFX).
+     * Projectiles removed during the most recent update (for client VFX).
      */
     public lastEnded: MissileEndedEntry[] = [];
 
@@ -64,7 +64,7 @@ export default class Missiles {
     /**
      * Advance all live seekers: simulate, fuse, expire, cascade target-lost.
      */
-    step( deltaSeconds: number = 1 / 60, now: number = 0 ): void {
+    update( deltaSeconds: number = 1 / 60, now: number = 0 ): void {
         this.lastEnded = [];
 
         let dt = deltaSeconds;

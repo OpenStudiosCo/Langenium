@@ -1,11 +1,11 @@
 /**
  * Flight system
  *
- * World-owned aircraft simulation: craft registry, per-frame step, control vs
- * steered modes, and collision resolve via Flight.collisions.
+ * World-owned aircraft simulation: craft registry, control vs steered modes,
+ * and collision resolve via Flight.collisions.
  *
- * Stepped from the client frame loop so pose commits stay vsync-aligned.
- * Person / hangar walking stays on World.update.
+ * Advances from World.update. Client writes controls / YUKA proposals;
+ * presentation syncs committed pose afterward.
  */
 
 import Collisions, { StructureRaycast } from './flight/collisions';
@@ -87,9 +87,9 @@ export default class Flight {
     /**
      * Advance registered aircraft: shared systems, movement, structure resolve.
      *
-     * @param deltaSeconds Seconds since the previous frame (YUKA / rAF delta).
+     * @param deltaSeconds Seconds since the previous World update.
      */
-    step( deltaSeconds: number = 1 / 60 ) {
+    update( deltaSeconds: number = 1 / 60 ) {
         if ( this.craft.size === 0 ) {
             return;
         }

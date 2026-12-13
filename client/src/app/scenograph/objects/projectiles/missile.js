@@ -249,7 +249,7 @@ export default class Missile {
             }
         }
 
-        // End presentation for projectiles removed this step.
+        // End presentation for projectiles removed this update.
         if ( missiles && Array.isArray( missiles.lastEnded ) ) {
             for ( let i = 0; i < missiles.lastEnded.length; i++ ) {
                 const entry = missiles.lastEnded[ i ];

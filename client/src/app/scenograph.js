@@ -249,8 +249,8 @@ export default class Scenograph {
 
         if ( l.current_scene.started ) {
 
-            // objects.animate presents meshes — run it after World.step so
-            // missiles / craft pose match this frame's simulation.
+            // objects.animate syncs meshes to World.update state — run after
+            // controls / YUKA proposals so presentation matches sim.
             const objectsAnimate = l.scenograph.objects
                 && l.scenograph.objects.animate;
 
@@ -268,18 +268,10 @@ export default class Scenograph {
                 }
             }
 
-            // YUKA proposes NPC poses into aircraft.nextPosition.
+            // YUKA proposes NPC poses into aircraft.nextPosition for Flight.update.
             l.scenograph.entityManager.update( delta );
 
-            // Scenograph ticks World; World advances flight then missiles.
-            const world = l.current_scene.world;
-            if ( world && typeof world.step === 'function' ) {
-                const now = l.current_scene.stats
-                    ? l.current_scene.stats.currentTime
-                    : performance.now();
-                world.step( delta, now );
-            }
-
+            // Flight / missiles advance on World.update; client only presents.
             const player = l.scenograph.actors && l.scenograph.actors.player;
             if ( player && typeof player.presentFlight === 'function' ) {
                 player.presentFlight( delta );

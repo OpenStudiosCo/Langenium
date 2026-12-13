@@ -6,8 +6,7 @@
  * @namespace       l.scenograph.game
  * @memberof        l.scenograph
  *
- * @todo: v7 Move World simulation ownership and stepping from Director /
- *        scenograph.animate into this class.
+ * @todo: v7 Consolidate live I/O bridging here; World.update owns simulation.
  */
 
 import l from '@/helpers/l.js';

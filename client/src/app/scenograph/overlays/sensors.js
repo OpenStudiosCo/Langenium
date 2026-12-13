@@ -1605,14 +1605,14 @@ export default class Sensors {
             return;
         }
         const present = l.ui.update_queue.some( ( entry ) => {
-            return entry && entry.callback === 'l.scenograph.overlays.sensors.refreshContactsTable';
+            return entry && entry.callback === 'l.scenograph.overlays.sensors.update';
         } );
         if ( present ) {
             this.contactsRefreshQueued = true;
             return;
         }
         l.ui.update_queue.push( {
-            callback: 'l.scenograph.overlays.sensors.refreshContactsTable',
+            callback: 'l.scenograph.overlays.sensors.update',
             data: [],
         } );
         this.contactsRefreshQueued = true;
@@ -1624,19 +1624,23 @@ export default class Sensors {
             return;
         }
         l.ui.update_queue = l.ui.update_queue.filter( ( entry ) => {
-            return ! entry || entry.callback !== 'l.scenograph.overlays.sensors.refreshContactsTable';
+            return ! entry || entry.callback !== 'l.scenograph.overlays.sensors.update';
         } );
         this.contactsRefreshQueued = false;
     }
 
     /**
-     * UI-timer hook: refresh contact distances / row selection while open.
+     * Update hook.
      *
-     * @method refreshContactsTable
+     * This method is called within the UI setInterval updater, allowing
+     * HTML content to be updated at different rate than the 3D frame rate.
+     *
+     * @method update
      * @memberof Sensors
      * @global
-     */
-    refreshContactsTable() {
+     * @note All references within this method should be globally accessible.
+    **/
+    update() {
         const sensors = l.scenograph.overlays.sensors;
         if ( ! sensors || ! sensors.open ) {
             if ( sensors ) {

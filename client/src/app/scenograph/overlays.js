@@ -180,7 +180,7 @@ export default class Overlays {
                     && item.callback !== 'l.scenograph.overlays.hud.afterburner.update'
                     && item.callback !== 'l.scenograph.overlays.hud.lockedTargets.update'
                     && item.callback !== 'l.scenograph.overlays.hud.countermeasures.update'
-                    && item.callback !== 'l.scenograph.overlays.sensors.refreshContactsTable'
+                    && item.callback !== 'l.scenograph.overlays.sensors.update'
             );
         }
     }

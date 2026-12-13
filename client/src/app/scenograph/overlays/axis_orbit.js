@@ -221,6 +221,7 @@ export default class AxisOrbit {
             this.syncZoomLimits();
             this.syncControlsTarget();
             this.rememberPivot();
+            this.syncResetButton();
         };
 
         this._onControlsEnd = () => {
@@ -584,6 +585,7 @@ export default class AxisOrbit {
         }
 
         this.syncHelperFromPlayer();
+        this.syncResetButton();
     }
 
     syncHelperFromPlayer() {
@@ -658,14 +660,16 @@ export default class AxisOrbit {
     }
 
     /**
-     * Recentre is flight-only — hangar look already turns the person with the view.
+     * Recentre is flight-only and only while the player has moved the camera.
      */
     syncResetButton() {
         if ( ! this.resetButton ) {
             return;
         }
 
-        const showReset = ! this.isHangarPerson();
+        const player = l.scenograph.actors && l.scenograph.actors.player;
+        const showReset = ! this.isHangarPerson()
+            && !!( player && player.userOrbitActive );
         this.resetButton.hidden = ! showReset;
         this.resetButton.style.display = showReset ? '' : 'none';
         this.syncReleaseButton();

@@ -64,6 +64,7 @@ export default class SensorsSelection {
         this.sensors.selectedMesh = blip.userData.mesh;
         this.syncPanel();
         this.sensors.contactBlips.syncBlips();
+        this.sensors.domMarkers.syncDomMarkers();
     }
 
 

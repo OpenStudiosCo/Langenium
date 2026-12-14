@@ -160,17 +160,20 @@ export default class Sensors {
         // Compact by default on narrow / short viewports so the map stays readable.
         this.contactsTable.setContactsCollapsed( this.contactsTable.preferCollapsedContacts() );
         this.chart.syncSize();
-        // Drop cached ghost scales so WORLD_SCALE changes take effect immediately.
+        // Drop cached ghost layout so WORLD_SCALE changes take effect immediately.
         const blipUuids = Object.keys( this.blips );
         for ( let i = 0; i < blipUuids.length; i++ ) {
-            delete this.blips[ blipUuids[ i ] ].userData.sensorsGhostScale;
+            const blipData = this.blips[ blipUuids[ i ] ].userData;
+            delete blipData.sensorsGhostScale;
+            delete blipData.sensorsGhostTopOffset;
         }
         this.contactBlips.syncBlips();
-        this.domMarkers.syncDomMarkers();
         this.contactsTable.syncContactsTable();
         this.contactsTable.ensureContactsRefresh();
         this.selection.restoreSelectionOnOpen();
         this.controls.update();
+        // Project after restore + orbit settle so markers/labels land correctly.
+        this.domMarkers.syncDomMarkers();
         this.renderer.render( this.scene, this.camera );
 
         // Suspend flight OrbitControls while the modal owns the viewport.

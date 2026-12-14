@@ -51,12 +51,14 @@ export default class SensorsDomMarkers {
 
     /**
      * Ensure a fixed-size DOM icon tracked to a chart-space point.
+     * Colour and selection chrome are applied only when they change.
      */
     ensureDomMarker( id, iconName, colour, options = {} ) {
         if ( ! this.sensors.markerRoot ) {
             return null;
         }
 
+        const selected = !! options.selected;
         let marker = this.sensors.markers[ id ];
         if ( ! marker ) {
             const element = document.createElement( 'button' );
@@ -76,12 +78,20 @@ export default class SensorsDomMarkers {
                 element,
                 chartPosition: new THREE.Vector3(),
                 iconName,
+                colour: null,
+                selected: null,
             };
             this.sensors.markers[ id ] = marker;
         }
 
-        marker.element.classList.toggle( 'is-selected', !! options.selected );
-        this.tintMarkerElement( marker.element, colour );
+        if ( marker.selected !== selected ) {
+            marker.selected = selected;
+            marker.element.classList.toggle( 'is-selected', selected );
+        }
+        if ( marker.colour !== colour ) {
+            marker.colour = colour;
+            this.tintMarkerElement( marker.element, colour );
+        }
         return marker;
     }
 

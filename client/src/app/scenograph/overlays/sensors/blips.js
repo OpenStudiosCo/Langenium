@@ -113,14 +113,6 @@ export default class SensorsBlips {
         }
 
         if ( blip ) {
-            if ( blip.userData.isStructureGhost && blip.userData.iconSprite ) {
-                // Drop any legacy 3D icon sprite attached to the ghost.
-                this.sensors.blipRoot.remove( blip.userData.iconSprite );
-                if ( blip.userData.iconSprite.material ) {
-                    blip.userData.iconSprite.material.dispose();
-                }
-                blip.userData.iconSprite = null;
-            }
             return blip;
         }
 
@@ -187,17 +179,26 @@ export default class SensorsBlips {
         if ( ! blip ) {
             return;
         }
-        if ( blip.userData.iconSprite ) {
-            this.sensors.blipRoot.remove( blip.userData.iconSprite );
-            if ( blip.userData.iconSprite.material ) {
-                blip.userData.iconSprite.material.dispose();
-            }
-            blip.userData.iconSprite = null;
-        }
         this.sensors.domMarkers.removeDomMarker( uuid );
         this.sensors.blipRoot.remove( blip );
         this.disposeObject3D( blip );
         delete this.sensors.blips[ uuid ];
+    }
+
+    /**
+     * World-space height from mesh origin to AABB top, cached on the blip.
+     * Caller must already have sourceMesh world position in sensors._worldPos.
+     */
+    resolveStructureGhostTopOffset( sourceMesh, blip ) {
+        if ( typeof blip.userData.sensorsGhostTopOffset === 'number' ) {
+            return blip.userData.sensorsGhostTopOffset;
+        }
+
+        sourceMesh.updateWorldMatrix( true, true );
+        this.sensors._box.setFromObject( sourceMesh );
+        const topOffset = this.sensors._box.max.y - this.sensors._worldPos.y;
+        blip.userData.sensorsGhostTopOffset = topOffset;
+        return topOffset;
     }
 
 
@@ -288,9 +289,10 @@ export default class SensorsBlips {
                 const ghostScale = this.resolveStructureGhostScale( mesh, blip );
                 blip.scale.copy( mesh.scale ).multiplyScalar( ghostScale );
 
-                mesh.updateWorldMatrix( true, true );
-                this.sensors._box.setFromObject( mesh );
-                const topY = ( this.sensors._box.max.y - seaLevel ) * WORLD_SCALE;
+                const topOffset = this.resolveStructureGhostTopOffset( mesh, blip );
+                const topY = (
+                    this.sensors._worldPos.y + topOffset - seaLevel
+                ) * WORLD_SCALE;
                 markerY = Math.max( this.sensors._offset.y, topY ) + 0.8;
             }
             else {
@@ -321,7 +323,6 @@ export default class SensorsBlips {
         }
 
         if ( this.sensors.selectedUuid && this.sensors.selectedMesh ) {
-            this.sensors.selection.syncPanel();
             const selectedBlip = this.sensors.blips[ this.sensors.selectedUuid ];
             this.sensors.rangeGuide.syncSelectionGuide( selectedBlip );
         }
@@ -330,8 +331,6 @@ export default class SensorsBlips {
             this.sensors.rangeGuide.clearDistanceNubs();
             this.sensors.rangeGuide.hideDistanceLabels();
         }
-
-        this.sensors.domMarkers.syncDomMarkers();
     }
 
 }

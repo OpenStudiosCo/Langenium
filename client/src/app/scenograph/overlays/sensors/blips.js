@@ -6,6 +6,7 @@
  * @global
  */
 
+import l from '@/helpers/l.js';
 import {
     WORLD_SCALE,
     PLAYER_MARKER_ID,
@@ -331,6 +332,26 @@ export default class SensorsBlips {
             this.sensors.rangeGuide.clearDistanceNubs();
             this.sensors.rangeGuide.hideDistanceLabels();
         }
+    }
+
+    /**
+     * Animate hook.
+     *
+     * This method is called within the main animation loop and
+     * therefore must only reference global objects or properties.
+     *
+     * @method animate
+     * @memberof SensorsBlips
+     * @global
+     * @note All references within this method should be globally accessible.
+    **/
+    animate() {
+        const sensors = l.scenograph.overlays.sensors;
+        if ( ! sensors || ! sensors.open ) {
+            return;
+        }
+
+        sensors.contactBlips.syncBlips();
     }
 
 }

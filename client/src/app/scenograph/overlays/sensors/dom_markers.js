@@ -6,6 +6,7 @@
  * @global
  */
 
+import l from '@/helpers/l.js';
 import {
     objectIconName,
 } from '@/helpers/combat.js';
@@ -162,6 +163,28 @@ export default class SensorsDomMarkers {
         }
 
         this.sensors.rangeGuide.syncDistanceLabels();
+    }
+
+    /**
+     * Animate hook.
+     *
+     * This method is called within the main animation loop and
+     * therefore must only reference global objects or properties.
+     *
+     * Runs after chart orbit damping so icons stay glued while zooming.
+     *
+     * @method animate
+     * @memberof SensorsDomMarkers
+     * @global
+     * @note All references within this method should be globally accessible.
+    **/
+    animate() {
+        const sensors = l.scenograph.overlays.sensors;
+        if ( ! sensors || ! sensors.open ) {
+            return;
+        }
+
+        sensors.domMarkers.syncDomMarkers();
     }
 
 }

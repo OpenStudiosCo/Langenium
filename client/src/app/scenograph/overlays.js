@@ -80,10 +80,28 @@ export default class Overlays {
         this.ensureAxisOrbit( true );
 
         // Modal 3D sensors overlay (opened from the minimap).
+        // Order: chart (size/frustum/orbit) → blips → markers → present.
         l.scenograph.overlays.sensors = new Sensors();
+        l.current_scene.animation_queue.push(
+            l.scenograph.overlays.sensors.chart.animate
+        );
+        l.current_scene.animation_queue.push(
+            l.scenograph.overlays.sensors.contactBlips.animate
+        );
+        l.current_scene.animation_queue.push(
+            l.scenograph.overlays.sensors.domMarkers.animate
+        );
         l.current_scene.animation_queue.push(
             l.scenograph.overlays.sensors.animate
         );
+        l.ui.update_queue.push( {
+            callback: 'l.scenograph.overlays.sensors.contactsTable.update',
+            data: []
+        } );
+        l.ui.update_queue.push( {
+            callback: 'l.scenograph.overlays.sensors.selection.update',
+            data: []
+        } );
 
         // HUD scanners then missile markers (markers reuse this frame's frustum).
         l.current_scene.animation_queue.push(
@@ -132,6 +150,9 @@ export default class Overlays {
         }
 
         if ( this.sensors ) {
+            drop.add( this.sensors.chart.animate );
+            drop.add( this.sensors.contactBlips.animate );
+            drop.add( this.sensors.domMarkers.animate );
             drop.add( this.sensors.animate );
             this.sensors.dispose();
             this.sensors = false;
@@ -157,7 +178,8 @@ export default class Overlays {
                     && item.callback !== 'l.scenograph.overlays.hud.afterburner.update'
                     && item.callback !== 'l.scenograph.overlays.hud.lockedTargets.update'
                     && item.callback !== 'l.scenograph.overlays.hud.countermeasures.update'
-                    && item.callback !== 'l.scenograph.overlays.sensors.update'
+                    && item.callback !== 'l.scenograph.overlays.sensors.contactsTable.update'
+                    && item.callback !== 'l.scenograph.overlays.sensors.selection.update'
             );
         }
     }

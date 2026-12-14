@@ -169,7 +169,6 @@ export default class Sensors {
         }
         this.contactBlips.syncBlips();
         this.contactsTable.syncContactsTable();
-        this.contactsTable.ensureContactsRefresh();
         this.selection.restoreSelectionOnOpen();
         this.controls.update();
         // Project after restore + orbit settle so markers/labels land correctly.
@@ -185,7 +184,6 @@ export default class Sensors {
 
     close() {
         this.open = false;
-        this.contactsTable.removeContactsRefresh();
         if ( this.container ) {
             this.container.hidden = true;
         }
@@ -201,20 +199,6 @@ export default class Sensors {
             && ! l.scenograph.overlays.axis_orbit.container.hidden
         ) {
             l.scenograph.overlays.axis_orbit.setControlsEnabled( true );
-        }
-    }
-
-    update() {
-        const sensors = l.scenograph.overlays.sensors;
-        if ( ! sensors || ! sensors.open ) {
-            if ( sensors ) {
-                sensors.contactsTable.removeContactsRefresh();
-            }
-            return;
-        }
-        sensors.contactsTable.syncContactsTable();
-        if ( sensors.selectedUuid && sensors.selectedMesh ) {
-            sensors.selection.syncPanel();
         }
     }
 
@@ -298,23 +282,26 @@ export default class Sensors {
         }
     }
 
+    /**
+     * Animate hook.
+     *
+     * This method is called within the main animation loop and
+     * therefore must only reference global objects or properties.
+     *
+     * Final sensors chart present — after chart, blips, and marker projection.
+     *
+     * @method animate
+     * @memberof Sensors
+     * @global
+     * @note All references within this method should be globally accessible.
+    **/
     animate() {
         const sensors = l.scenograph.overlays.sensors;
-        if ( ! sensors || ! sensors.open ) {
+        if ( ! sensors || ! sensors.open || ! sensors.renderer ) {
             return;
         }
 
-        sensors.chart.syncSize();
-        sensors.contactBlips.syncBlips();
-        sensors.chart.syncViewFrustum();
-        if ( sensors.controls ) {
-            sensors.controls.update();
-        }
-        // Project after orbit damping so icons stay glued while zooming.
-        sensors.domMarkers.syncDomMarkers();
-        if ( sensors.renderer ) {
-            sensors.renderer.render( sensors.scene, sensors.camera );
-        }
+        sensors.renderer.render( sensors.scene, sensors.camera );
     }
 
 }

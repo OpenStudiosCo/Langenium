@@ -186,6 +186,29 @@ export default class SensorsSelection {
         }
     }
 
+    /**
+     * Update hook.
+     *
+     * This method is called within the UI setInterval updater, allowing
+     * HTML content to be updated at different rate than the 3D frame rate.
+     *
+     * @method update
+     * @memberof SensorsSelection
+     * @global
+     * @note All references within this method should be globally accessible.
+    **/
+    update() {
+        const sensors = l.scenograph.overlays.sensors;
+        if ( ! sensors || ! sensors.open ) {
+            return;
+        }
+        if ( ! sensors.selectedUuid || ! sensors.selectedMesh ) {
+            return;
+        }
+
+        sensors.selection.syncPanel();
+    }
+
 
     lockSelected() {
         if ( ! this.sensors.selectedMesh ) {

@@ -39,39 +39,6 @@ export default class SensorsContactsTable {
     }
 
     /**
-     * Drive the contacts table from l.ui.update_queue (~10 Hz) while open.
-     */
-    ensureContactsRefresh() {
-        if ( ! l.ui || ! l.ui.update_queue ) {
-            return;
-        }
-        const present = l.ui.update_queue.some( ( entry ) => {
-            return entry && entry.callback === 'l.scenograph.overlays.sensors.update';
-        } );
-        if ( present ) {
-            this.sensors.contactsRefreshQueued = true;
-            return;
-        }
-        l.ui.update_queue.push( {
-            callback: 'l.scenograph.overlays.sensors.update',
-            data: [],
-        } );
-        this.sensors.contactsRefreshQueued = true;
-    }
-
-
-    removeContactsRefresh() {
-        if ( ! this.sensors.contactsRefreshQueued || ! l.ui || ! l.ui.update_queue ) {
-            this.sensors.contactsRefreshQueued = false;
-            return;
-        }
-        l.ui.update_queue = l.ui.update_queue.filter( ( entry ) => {
-            return ! entry || entry.callback !== 'l.scenograph.overlays.sensors.update';
-        } );
-        this.sensors.contactsRefreshQueued = false;
-    }
-
-    /**
      * Selectable contact list: Name, Type, Distance (nearest first).
      */
     syncContactsTable() {
@@ -162,6 +129,26 @@ export default class SensorsContactsTable {
                 distanceCell.textContent = this.sensors.format.formatDistance( rows[ i ].distance );
             }
         }
+    }
+
+    /**
+     * Update hook.
+     *
+     * This method is called within the UI setInterval updater, allowing
+     * HTML content to be updated at different rate than the 3D frame rate.
+     *
+     * @method update
+     * @memberof SensorsContactsTable
+     * @global
+     * @note All references within this method should be globally accessible.
+    **/
+    update() {
+        const sensors = l.scenograph.overlays.sensors;
+        if ( ! sensors || ! sensors.open ) {
+            return;
+        }
+
+        sensors.contactsTable.syncContactsTable();
     }
 
 }

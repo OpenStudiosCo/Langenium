@@ -302,4 +302,30 @@ export default class SensorsChartScene {
         }
     }
 
+    /**
+     * Animate hook.
+     *
+     * This method is called within the main animation loop and
+     * therefore must only reference global objects or properties.
+     *
+     * Chart size, view frustum, and orbit damping — before blips/markers.
+     *
+     * @method animate
+     * @memberof SensorsChartScene
+     * @global
+     * @note All references within this method should be globally accessible.
+    **/
+    animate() {
+        const sensors = l.scenograph.overlays.sensors;
+        if ( ! sensors || ! sensors.open ) {
+            return;
+        }
+
+        sensors.chart.syncSize();
+        sensors.chart.syncViewFrustum();
+        if ( sensors.controls ) {
+            sensors.controls.update();
+        }
+    }
+
 }

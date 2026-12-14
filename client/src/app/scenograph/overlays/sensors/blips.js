@@ -96,27 +96,11 @@ export default class SensorsBlips {
 
     ensureBlip( uuid, sourceMesh ) {
         let blip = this.sensors.blips[ uuid ];
-        const wantsStructure = this.sensors.poiMarkers.isStructureMesh( sourceMesh );
-
-        if ( blip && !! blip.userData.isStructureGhost !== wantsStructure ) {
-            this.removeBlip( uuid );
-            blip = null;
-        }
-
-        // Craft icons are DOM overlays; replace any leftover 3D icon meshes/sprites.
-        if (
-            blip
-            && ! wantsStructure
-            && ( blip.isMesh || blip.isSprite )
-        ) {
-            this.removeBlip( uuid );
-            blip = null;
-        }
-
         if ( blip ) {
             return blip;
         }
 
+        const wantsStructure = this.sensors.poiMarkers.isStructureMesh( sourceMesh );
         if ( wantsStructure ) {
             blip = sourceMesh.clone( true );
             blip.userData = {
@@ -155,20 +139,13 @@ export default class SensorsBlips {
 
     disposeObject3D( root ) {
         root.traverse( ( child ) => {
-            if ( child.geometry && child.geometry.dispose ) {
-                // Sphere blips own their geometry; structure ghosts share source buffers — only dispose spheres.
-                if ( ! root.userData.isStructureGhost ) {
-                    child.geometry.dispose();
+            // Structure ghosts share source geometry; only dispose materials we created.
+            if ( child.material && child.userData.sensorsOwnedMaterial ) {
+                if ( Array.isArray( child.material ) ) {
+                    child.material.forEach( ( material ) => material.dispose && material.dispose() );
                 }
-            }
-            if ( child.material ) {
-                if ( child.userData.sensorsOwnedMaterial || ! root.userData.isStructureGhost ) {
-                    if ( Array.isArray( child.material ) ) {
-                        child.material.forEach( ( material ) => material.dispose && material.dispose() );
-                    }
-                    else if ( child.material.dispose ) {
-                        child.material.dispose();
-                    }
+                else if ( child.material.dispose ) {
+                    child.material.dispose();
                 }
             }
         } );

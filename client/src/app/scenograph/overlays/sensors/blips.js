@@ -93,18 +93,7 @@ export default class SensorsBlips {
     }
 
 
-    tintGhostMaterials( root, colour, opacity ) {
-        root.traverse( ( child ) => {
-            if ( ! child.isMesh || ! child.material || ! child.userData.sensorsOwnedMaterial ) {
-                return;
-            }
-            child.material.color.setHex( colour );
-            child.material.opacity = opacity;
-        } );
-    }
-
-
-    ensureBlip( uuid, sourceMesh, colour ) {
+    ensureBlip( uuid, sourceMesh ) {
         let blip = this.sensors.blips[ uuid ];
         const wantsStructure = this.sensors.poiMarkers.isStructureMesh( sourceMesh );
 
@@ -124,17 +113,13 @@ export default class SensorsBlips {
         }
 
         if ( blip ) {
-            if ( blip.userData.isStructureGhost ) {
-                // Ghosts stay pale; hostility is shown on the DOM icon / table.
-                this.tintGhostMaterials( blip, COLOUR_STRUCTURE, 0.78 );
+            if ( blip.userData.isStructureGhost && blip.userData.iconSprite ) {
                 // Drop any legacy 3D icon sprite attached to the ghost.
-                if ( blip.userData.iconSprite ) {
-                    this.sensors.blipRoot.remove( blip.userData.iconSprite );
-                    if ( blip.userData.iconSprite.material ) {
-                        blip.userData.iconSprite.material.dispose();
-                    }
-                    blip.userData.iconSprite = null;
+                this.sensors.blipRoot.remove( blip.userData.iconSprite );
+                if ( blip.userData.iconSprite.material ) {
+                    blip.userData.iconSprite.material.dispose();
                 }
+                blip.userData.iconSprite = null;
             }
             return blip;
         }
@@ -277,7 +262,7 @@ export default class SensorsBlips {
             const selected = uuid === this.sensors.selectedUuid;
             // Standing colour only — selection is shown via marker size / table state.
             const colour = this.sensors.format.blipColour( playerObject, object );
-            const blip = this.ensureBlip( uuid, mesh, colour );
+            const blip = this.ensureBlip( uuid, mesh );
             blip.userData.mesh = mesh;
             blip.visible = true;
             // Surface mark distance for wells (mouth on the water, not the shaft tip).

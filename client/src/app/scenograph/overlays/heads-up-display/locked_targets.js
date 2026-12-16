@@ -212,7 +212,7 @@ export default class HudLockedTargets {
             return;
         }
 
-        const playerMesh = getPlayerMesh();
+        const scanners = l.scenograph.overlays.hud.scanners;
         const locked = lockedTargets.getLockedHostileTargets();
         const seen = {};
         const player = l.scenograph.actors && l.scenograph.actors.player;
@@ -239,9 +239,13 @@ export default class HudLockedTargets {
                 nameElement.textContent = contactDisplayName( target.mesh );
             }
 
-            if ( distanceElement && playerMesh ) {
-                const distance = target.mesh.position.distanceTo( playerMesh.position );
-                distanceElement.textContent = formatCombatDistance( distance );
+            // Measured once per frame by Scanners.animate; look it up here.
+            const reading = scanners && scanners.readings[ uuid ];
+            if ( distanceElement && reading && reading.distance !== null ) {
+                const distanceText = formatCombatDistance( reading.distance );
+                if ( distanceElement.textContent !== distanceText ) {
+                    distanceElement.textContent = distanceText;
+                }
             }
 
             if ( lockButton ) {

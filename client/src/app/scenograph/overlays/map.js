@@ -11,7 +11,7 @@
  */
 import l from '@/helpers/l.js';
 import {
-    getPlayerMesh,
+    altitudeDirection,
     isHostileLockable as meshIsHostileLockable,
     loadMapIcons,
     objectIconName,
@@ -94,22 +94,6 @@ export default class Map {
     }
 
     /**
-     * Vertical hint threshold: 2× player YUKA bounding radius (fallback 40).
-     */
-    altitudeHintThreshold() {
-        const player = getPlayerMesh();
-        const radius = player
-            && player.userData
-            && player.userData.actor
-            && player.userData.actor.entity
-            && player.userData.actor.entity.boundingRadius;
-        if ( typeof radius === 'number' && radius > 0 ) {
-            return radius * 2;
-        }
-        return 40;
-    }
-
-    /**
      * Altitude hints are only for hostile craft the player can lock (not structures).
      */
     isHostileLockable( targetMesh ) {
@@ -119,8 +103,8 @@ export default class Map {
     /**
      * Toggle a tiny right-side above/below chevron when the enemy is clearly higher or lower.
      */
-    syncAltitudeHint( markerElement, targetMesh, playerPosition ) {
-        if ( ! markerElement || ! targetMesh || ! playerPosition ) {
+    syncAltitudeHint( markerElement, targetMesh ) {
+        if ( ! markerElement || ! targetMesh ) {
             return;
         }
 
@@ -129,13 +113,10 @@ export default class Map {
             return;
         }
 
-        const deltaY = targetMesh.position.y - playerPosition.y;
-        const threshold = this.altitudeHintThreshold();
-        const above = deltaY > threshold;
-        const below = deltaY < -threshold;
+        const direction = altitudeDirection( targetMesh );
 
-        markerElement.classList.toggle( 'above', above );
-        markerElement.classList.toggle( 'below', below );
+        markerElement.classList.toggle( 'above', direction === 'above' );
+        markerElement.classList.toggle( 'below', direction === 'below' );
     }
 
     /**
@@ -238,7 +219,7 @@ export default class Map {
                     let markerElement = map.markers[ target.mesh.uuid ].domElement;
                     markerElement.style.left = `${diffX-5}px`;
                     markerElement.style.top = `${diffZ-5}px`;
-                    map.syncAltitudeHint( markerElement, target.mesh, playerPosition );
+                    map.syncAltitudeHint( markerElement, target.mesh );
                     map.syncAlertStroke( markerElement, target.mesh );
 
                 }
@@ -247,8 +228,7 @@ export default class Map {
                     map.markers[ target.mesh.uuid ] = map.addMarker( target );
                     map.syncAltitudeHint(
                         map.markers[ target.mesh.uuid ].domElement,
-                        target.mesh,
-                        playerPosition
+                        target.mesh
                     );
                     map.syncAlertStroke(
                         map.markers[ target.mesh.uuid ].domElement,

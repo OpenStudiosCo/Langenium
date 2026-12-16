@@ -12,6 +12,8 @@
  */
 import l from '@/helpers/l.js';
 import {
+    altitudeDirection,
+    distanceToPlayer,
     formatCombatDistance,
     getPlayerMesh,
     getWaterSurfaceY,
@@ -37,6 +39,11 @@ export default class Scanners {
         this.trackedObjects = {};
         this.frustum = new THREE.Frustum();
         this._frustumMatrix = new THREE.Matrix4();
+
+        // Per-frame distance / altitude readings keyed by mesh uuid, written
+        // in animate and read by slower UI updaters (see recordReading).
+        this.readings = {};
+        this.frame = 0;
 
         // Visual lock reticle and its distance / above-below readout.
         this.visualLockMarker = hud.container.querySelector( '#hud-visual-lock-marker' );
@@ -195,6 +202,7 @@ export default class Scanners {
         l.scenograph.cameras.active.updateProjectionMatrix();
 
         const frustum = scanners.frustum;
+        scanners.frame++;
 
         // Use the players scanners to update the overlays.
         l.scenograph.actors.player.vehicle.mesh.userData.actor.scanners.targets.forEach( target => scanners.animateTarget( delta, target, frustum ) );
@@ -205,6 +213,41 @@ export default class Scanners {
 
         scanners.syncVisualLockMarker( frustum );
 
+        scanners.pruneReadings();
+
+    }
+
+    /**
+     * Measure a contact once per frame so every consumer shares the value.
+     * Readings are plain data; the UI update loop looks them up by uuid
+     * rather than measuring again at its slower rate.
+     *
+     * @param {THREE.Object3D} mesh
+     * @returns {{ distance: number|null, altitude: string, frame: number }}
+     */
+    recordReading( mesh ) {
+        const playerMesh = getPlayerMesh();
+        let reading = this.readings[ mesh.uuid ];
+        if ( ! reading ) {
+            reading = { distance: null, altitude: '', frame: -1 };
+            this.readings[ mesh.uuid ] = reading;
+        }
+
+        reading.distance = distanceToPlayer( mesh, playerMesh );
+        reading.altitude = altitudeDirection( mesh, playerMesh );
+        reading.frame = this.frame;
+        return reading;
+    }
+
+    /**
+     * Drop readings for contacts that were not measured this frame.
+     */
+    pruneReadings() {
+        for ( const uuid in this.readings ) {
+            if ( this.readings[ uuid ].frame !== this.frame ) {
+                delete this.readings[ uuid ];
+            }
+        }
     }
 
     /**
@@ -248,29 +291,26 @@ export default class Scanners {
      * DOM is only written when the value changes.
      */
     syncVisualLockReadout( mesh ) {
-        const playerMesh = getPlayerMesh();
-        if ( ! playerMesh || ! this.visualLockDistance ) {
+        if ( ! this.visualLockDistance ) {
             return;
         }
 
-        const distanceText = formatCombatDistance(
-            mesh.position.distanceTo( playerMesh.position )
-        );
+        // Already measured this frame if the target is on the player's scanners.
+        let reading = this.readings[ mesh.uuid ];
+        if ( ! reading || reading.frame !== this.frame ) {
+            reading = this.recordReading( mesh );
+        }
+        if ( reading.distance === null ) {
+            return;
+        }
+
+        const distanceText = formatCombatDistance( reading.distance );
         if ( distanceText !== this.visualLockDistanceText ) {
             this.visualLockDistanceText = distanceText;
             this.visualLockDistance.textContent = distanceText;
         }
 
-        const map = l.scenograph.overlays.map;
-        const threshold = map ? map.altitudeHintThreshold() : 40;
-        const deltaY = mesh.position.y - playerMesh.position.y;
-        let altitude = '';
-        if ( deltaY > threshold ) {
-            altitude = 'above';
-        }
-        else if ( deltaY < -threshold ) {
-            altitude = 'below';
-        }
+        const altitude = reading.altitude;
         if ( altitude !== this.visualLockAltitude ) {
             this.visualLockAltitude = altitude;
             this.visualLockMarker.classList.toggle( 'above', altitude === 'above' );
@@ -294,6 +334,7 @@ export default class Scanners {
 
         let [ x, y ] = scanners.getScreenCoordinates( target.mesh, frustum );
         let domElement = scanners.getTargetDomElement( target );
+        scanners.recordReading( target.mesh );
 
         if ( target.scanTime > 0 ) {
             if ( target.scanTime >= 3 ) {

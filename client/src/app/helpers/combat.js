@@ -54,6 +54,50 @@ export function getPlayerShip() {
 }
 
 /**
+ * Distance in metres from the player to a mesh, or null without a player mesh.
+ */
+export function distanceToPlayer( mesh, playerMesh = getPlayerMesh() ) {
+    if ( ! mesh || ! playerMesh ) {
+        return null;
+    }
+    return mesh.position.distanceTo( playerMesh.position );
+}
+
+/**
+ * Vertical hint threshold: 2× player YUKA bounding radius (fallback 40).
+ */
+export function altitudeHintThreshold( playerMesh = getPlayerMesh() ) {
+    const radius = playerMesh
+        && playerMesh.userData
+        && playerMesh.userData.actor
+        && playerMesh.userData.actor.entity
+        && playerMesh.userData.actor.entity.boundingRadius;
+    if ( typeof radius === 'number' && radius > 0 ) {
+        return radius * 2;
+    }
+    return 40;
+}
+
+/**
+ * Whether a mesh is clearly above or below the player: 'above', 'below',
+ * or '' when level (within the hint threshold) or there is no player mesh.
+ */
+export function altitudeDirection( mesh, playerMesh = getPlayerMesh() ) {
+    if ( ! mesh || ! playerMesh ) {
+        return '';
+    }
+    const deltaY = mesh.position.y - playerMesh.position.y;
+    const threshold = altitudeHintThreshold( playerMesh );
+    if ( deltaY > threshold ) {
+        return 'above';
+    }
+    if ( deltaY < -threshold ) {
+        return 'below';
+    }
+    return '';
+}
+
+/**
  * Flight floor / ocean surface convention in the sim.
  */
 export function getWaterSurfaceY() {

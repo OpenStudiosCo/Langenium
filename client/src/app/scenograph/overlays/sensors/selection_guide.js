@@ -30,6 +30,12 @@ export default class SensorsSelectionGuide {
 
     constructor( sensors ) {
         this.sensors = sensors;
+
+        // Scratch vectors reused while laying out the guide.
+        this._groundPoint = new THREE.Vector3();
+        this._labelMid = new THREE.Vector3();
+        this._lineEnd = new THREE.Vector3();
+        this._guideTarget = new THREE.Vector3();
     }
 
     /**
@@ -263,33 +269,33 @@ export default class SensorsSelectionGuide {
 
         // Wells guide to the water-mouth mark; other contacts use the blip origin.
         const targetPos = blip.userData.guidePosition
-            ? this.sensors._guideTarget.copy( blip.userData.guidePosition )
+            ? this._guideTarget.copy( blip.userData.guidePosition )
             : blip.position;
         const ranges = this.getSelectionWorldRanges();
         const playerBlip = this.sensors.chart.playerBlip;
         const playerY = playerBlip ? playerBlip.position.y : 0;
         // Foot of the altitude stem on the player's own altitude plane (not sea level).
-        this.sensors._groundPoint.set( targetPos.x, playerY, targetPos.z );
+        this._groundPoint.set( targetPos.x, playerY, targetPos.z );
         this.clearDistanceNubs();
         let nubIndex = 0;
 
         // 1. Planar run on the player's plane: centre → under the contact.
         this.sensors._lineStart.set( 0, playerY, 0 );
-        this.sensors._lineEnd.copy( this.sensors._groundPoint );
-        this.setLineEndpoints( this.selectionGroundGeom, this.sensors._lineStart, this.sensors._lineEnd );
+        this._lineEnd.copy( this._groundPoint );
+        this.setLineEndpoints( this.selectionGroundGeom, this.sensors._lineStart, this._lineEnd );
         nubIndex = this.placeDistanceNubs(
             this.sensors._lineStart,
-            this.sensors._lineEnd,
+            this._lineEnd,
             ranges.planar,
             nubIndex
         );
 
-        this.sensors._labelMid.set(
+        this._labelMid.set(
             targetPos.x * 0.5,
             playerY + 0.8,
             targetPos.z * 0.5
         );
-        this.selectionPlanarLabel.chartPosition.copy( this.sensors._labelMid );
+        this.selectionPlanarLabel.chartPosition.copy( this._labelMid );
         this.setDistanceLabelText(
             this.selectionPlanarLabel,
             this.sensors.format.formatDistance( ranges.planar )
@@ -301,21 +307,21 @@ export default class SensorsSelectionGuide {
             this.selectionVerticalLine.visible = true;
             this.setLineEndpoints(
                 this.selectionVerticalGeom,
-                this.sensors._groundPoint,
+                this._groundPoint,
                 targetPos
             );
             nubIndex = this.placeDistanceNubs(
-                this.sensors._groundPoint,
+                this._groundPoint,
                 targetPos,
                 ranges.vertical,
                 nubIndex
             );
-            this.sensors._labelMid.set(
+            this._labelMid.set(
                 targetPos.x,
                 ( playerY + targetPos.y ) * 0.5,
                 targetPos.z
             );
-            this.selectionVerticalLabel.chartPosition.copy( this.sensors._labelMid );
+            this.selectionVerticalLabel.chartPosition.copy( this._labelMid );
             this.setDistanceLabelText(
                 this.selectionVerticalLabel,
                 this.sensors.format.formatDistance( ranges.vertical )
@@ -334,14 +340,14 @@ export default class SensorsSelectionGuide {
                 nubIndex
             );
             this.selectionDiagonalLine.visible = true;
-            this.sensors._labelMid.set(
+            this._labelMid.set(
                 targetPos.x * 0.5,
                 ( playerY + targetPos.y ) * 0.5,
                 targetPos.z * 0.5
             );
             // Nudge the direct label off the diagonal slightly so it stays readable.
-            this.sensors._labelMid.y += 1.2;
-            this.selectionDirectLabel.chartPosition.copy( this.sensors._labelMid );
+            this._labelMid.y += 1.2;
+            this.selectionDirectLabel.chartPosition.copy( this._labelMid );
             this.setDistanceLabelText(
                 this.selectionDirectLabel,
                 this.sensors.format.formatDistance( ranges.direct )

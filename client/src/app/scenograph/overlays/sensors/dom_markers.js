@@ -18,6 +18,9 @@ export default class SensorsDomMarkers {
 
     constructor( sensors ) {
         this.sensors = sensors;
+
+        // Scratch vector reused while projecting chart points to the screen.
+        this._projected = new THREE.Vector3();
     }
 
     /**
@@ -127,21 +130,21 @@ export default class SensorsDomMarkers {
 
         const width = this.sensors.canvasHost.clientWidth || 1;
         const height = this.sensors.canvasHost.clientHeight || 1;
-        this.sensors._projected.copy( chartPosition ).project( this.sensors.scene.camera );
+        this._projected.copy( chartPosition ).project( this.sensors.scene.camera );
 
         // Behind the camera / outside the clip volume.
         if (
-            this.sensors._projected.z < -1
-            || this.sensors._projected.z > 1
-            || ! Number.isFinite( this.sensors._projected.x )
-            || ! Number.isFinite( this.sensors._projected.y )
+            this._projected.z < -1
+            || this._projected.z > 1
+            || ! Number.isFinite( this._projected.x )
+            || ! Number.isFinite( this._projected.y )
         ) {
             element.hidden = true;
             return false;
         }
 
-        const x = ( this.sensors._projected.x * 0.5 + 0.5 ) * width;
-        const y = ( -this.sensors._projected.y * 0.5 + 0.5 ) * height;
+        const x = ( this._projected.x * 0.5 + 0.5 ) * width;
+        const y = ( -this._projected.y * 0.5 + 0.5 ) * height;
         element.hidden = false;
         element.style.left = x.toFixed( 1 ) + 'px';
         element.style.top = y.toFixed( 1 ) + 'px';

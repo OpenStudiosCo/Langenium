@@ -69,21 +69,11 @@ export default class Sensors {
         this.blips = {};
         this.markers = {};
         this.icons = loadMapIcons();
-        this._worldScaleVec = new THREE.Vector3();
-        this._pointer = new THREE.Vector2();
-        this._raycaster = new THREE.Raycaster();
-        this._offset = new THREE.Vector3();
-        this._groundPoint = new THREE.Vector3();
-        this._labelMid = new THREE.Vector3();
+        // Scratch vectors shared by several subsystems; single-owner ones live
+        // on the subsystem that uses them.
         this._lineStart = new THREE.Vector3();
-        this._lineEnd = new THREE.Vector3();
-        this._guideTarget = new THREE.Vector3();
         this._worldPos = new THREE.Vector3();
         this._playerWorld = new THREE.Vector3();
-        this._worldQuat = new THREE.Quaternion();
-        this._box = new THREE.Box3();
-        this._boxSize = new THREE.Vector3();
-        this._projected = new THREE.Vector3();
 
         this.markerRoot = this.container
             ? this.container.querySelector( '[data-sensors-markers]' )

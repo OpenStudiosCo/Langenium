@@ -8,12 +8,21 @@
 
 import l from '@/helpers/l.js';
 
+/**
+ * Vendor libs and base class.
+ */
+import * as THREE from 'three';
+
 export default class SensorsSelection {
 
     sensors;
 
     constructor( sensors ) {
         this.sensors = sensors;
+
+        // Scratch objects reused while picking.
+        this._pointer = new THREE.Vector2();
+        this._raycaster = new THREE.Raycaster();
     }
 
 
@@ -27,9 +36,9 @@ export default class SensorsSelection {
             return;
         }
 
-        this.sensors._pointer.x = ( ( clientX - rect.left ) / rect.width ) * 2 - 1;
-        this.sensors._pointer.y = -( ( clientY - rect.top ) / rect.height ) * 2 + 1;
-        this.sensors._raycaster.setFromCamera( this.sensors._pointer, this.sensors.scene.camera );
+        this._pointer.x = ( ( clientX - rect.left ) / rect.width ) * 2 - 1;
+        this._pointer.y = -( ( clientY - rect.top ) / rect.height ) * 2 + 1;
+        this._raycaster.setFromCamera( this._pointer, this.sensors.scene.camera );
 
         // Craft / type icons are DOM overlays; only structure ghosts are pickable here.
         const blipMeshes = [];
@@ -40,7 +49,7 @@ export default class SensorsSelection {
                 blipMeshes.push( entry );
             }
         }
-        const hits = this.sensors._raycaster.intersectObjects( blipMeshes, true );
+        const hits = this._raycaster.intersectObjects( blipMeshes, true );
         if ( ! hits.length ) {
             this.clearSelection();
             return;

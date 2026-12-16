@@ -21,6 +21,12 @@ export default class SensorsBlips {
 
     constructor( sensors ) {
         this.sensors = sensors;
+
+        // Scratch objects reused while syncing blips.
+        this._worldScaleVec = new THREE.Vector3();
+        this._offset = new THREE.Vector3();
+        this._worldQuat = new THREE.Quaternion();
+        this._box = new THREE.Box3();
     }
 
     /**
@@ -43,8 +49,8 @@ export default class SensorsBlips {
         mesh.getWorldPosition( this.sensors._worldPos );
         if ( typeof mesh.userData.sensorsWellTopOffset !== 'number' ) {
             mesh.updateWorldMatrix( true, true );
-            this.sensors._box.setFromObject( mesh );
-            mesh.userData.sensorsWellTopOffset = this.sensors._box.max.y - this.sensors._worldPos.y;
+            this._box.setFromObject( mesh );
+            mesh.userData.sensorsWellTopOffset = this._box.max.y - this.sensors._worldPos.y;
         }
         return waterY - mesh.userData.sensorsWellTopOffset;
     }
@@ -59,11 +65,11 @@ export default class SensorsBlips {
         }
 
         sourceMesh.updateWorldMatrix( true, false );
-        sourceMesh.getWorldScale( this.sensors._worldScaleVec );
+        sourceMesh.getWorldScale( this._worldScaleVec );
         const avgWorld = (
-            Math.abs( this.sensors._worldScaleVec.x )
-            + Math.abs( this.sensors._worldScaleVec.y )
-            + Math.abs( this.sensors._worldScaleVec.z )
+            Math.abs( this._worldScaleVec.x )
+            + Math.abs( this._worldScaleVec.y )
+            + Math.abs( this._worldScaleVec.z )
         ) / 3 || 1;
         const avgLocal = (
             Math.abs( sourceMesh.scale.x )
@@ -173,8 +179,8 @@ export default class SensorsBlips {
         }
 
         sourceMesh.updateWorldMatrix( true, true );
-        this.sensors._box.setFromObject( sourceMesh );
-        const topOffset = this.sensors._box.max.y - this.sensors._worldPos.y;
+        this._box.setFromObject( sourceMesh );
+        const topOffset = this._box.max.y - this.sensors._worldPos.y;
         blip.userData.sensorsGhostTopOffset = topOffset;
         return topOffset;
     }
@@ -218,7 +224,7 @@ export default class SensorsBlips {
 
             const isWell = this.isWellMesh( mesh );
             mesh.getWorldPosition( this.sensors._worldPos );
-            mesh.getWorldQuaternion( this.sensors._worldQuat );
+            mesh.getWorldQuaternion( this._worldQuat );
 
             const displayRootY = isWell
                 ? this.getWellDisplayRootY( mesh )
@@ -227,7 +233,7 @@ export default class SensorsBlips {
 
             // Miniature chart: XZ relative to the player, Y relative to sea level
             // (not player altitude — otherwise high flight piles the map far below).
-            this.sensors._offset.set(
+            this._offset.set(
                 ( this.sensors._worldPos.x - this.sensors._playerWorld.x ) * WORLD_SCALE,
                 ( displayRootY - seaLevel ) * WORLD_SCALE,
                 ( this.sensors._worldPos.z - this.sensors._playerWorld.z ) * WORLD_SCALE
@@ -252,17 +258,17 @@ export default class SensorsBlips {
             }
             // Selection stems aim at the water mouth for wells, blip origin otherwise.
             blip.userData.guidePosition.set(
-                this.sensors._offset.x,
+                this._offset.x,
                 isWell
                     ? ( surfaceY - seaLevel ) * WORLD_SCALE
-                    : this.sensors._offset.y,
-                this.sensors._offset.z
+                    : this._offset.y,
+                this._offset.z
             );
 
-            let markerY = this.sensors._offset.y;
+            let markerY = this._offset.y;
             if ( blip.userData.isStructureGhost ) {
-                blip.position.copy( this.sensors._offset );
-                blip.quaternion.copy( this.sensors._worldQuat );
+                blip.position.copy( this._offset );
+                blip.quaternion.copy( this._worldQuat );
                 // True map scale — same WORLD_SCALE as positions.
                 const ghostScale = this.resolveStructureGhostScale( mesh, blip );
                 blip.scale.copy( mesh.scale ).multiplyScalar( ghostScale );
@@ -271,11 +277,11 @@ export default class SensorsBlips {
                 const topY = (
                     this.sensors._worldPos.y + topOffset - seaLevel
                 ) * WORLD_SCALE;
-                markerY = Math.max( this.sensors._offset.y, topY ) + 0.8;
+                markerY = Math.max( this._offset.y, topY ) + 0.8;
             }
             else {
                 // Craft have no 3D mesh; the marker sits on the contact itself.
-                blip.position.copy( this.sensors._offset );
+                blip.position.copy( this._offset );
             }
 
             const marker = this.sensors.domMarkers.ensureDomMarker(
@@ -285,7 +291,7 @@ export default class SensorsBlips {
                 { selected }
             );
             if ( marker ) {
-                marker.chartPosition.set( this.sensors._offset.x, markerY, this.sensors._offset.z );
+                marker.chartPosition.set( this._offset.x, markerY, this._offset.z );
             }
         }
 

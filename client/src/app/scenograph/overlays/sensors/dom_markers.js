@@ -8,6 +8,7 @@
 
 import l from '@/helpers/l.js';
 import {
+    loadMapIcons,
     objectIconName,
 } from '@/helpers/combat.js';
 import * as THREE from 'three';
@@ -18,6 +19,12 @@ export default class SensorsDomMarkers {
 
     constructor( sensors ) {
         this.sensors = sensors;
+
+        this.markerRoot = sensors.container
+            ? sensors.container.querySelector( '[data-sensors-markers]' )
+            : null;
+        this.markers = {};
+        this.icons = loadMapIcons();
 
         // Scratch vector reused while projecting chart points to the screen.
         this._projected = new THREE.Vector3();
@@ -58,12 +65,12 @@ export default class SensorsDomMarkers {
      * Colour and selection chrome are applied only when they change.
      */
     ensureDomMarker( id, iconName, colour, options = {} ) {
-        if ( ! this.sensors.markerRoot ) {
+        if ( ! this.markerRoot ) {
             return null;
         }
 
         const selected = !! options.selected;
-        let marker = this.sensors.markers[ id ];
+        let marker = this.markers[ id ];
         if ( ! marker ) {
             const element = document.createElement( 'button' );
             element.type = 'button';
@@ -75,9 +82,9 @@ export default class SensorsDomMarkers {
                 element.tabIndex = -1;
             }
             element.innerHTML = '<span class="sensors_marker_icon">'
-                + ( this.sensors.icons[ iconName ] || '' )
+                + ( this.icons[ iconName ] || '' )
                 + '</span>';
-            this.sensors.markerRoot.appendChild( element );
+            this.markerRoot.appendChild( element );
             marker = {
                 element,
                 chartPosition: new THREE.Vector3(),
@@ -85,7 +92,7 @@ export default class SensorsDomMarkers {
                 colour: null,
                 selected: null,
             };
-            this.sensors.markers[ id ] = marker;
+            this.markers[ id ] = marker;
         }
 
         if ( marker.selected !== selected ) {
@@ -101,19 +108,19 @@ export default class SensorsDomMarkers {
 
 
     removeDomMarker( id ) {
-        const marker = this.sensors.markers[ id ];
+        const marker = this.markers[ id ];
         if ( ! marker ) {
             return;
         }
         if ( marker.element && marker.element.parentNode ) {
             marker.element.parentNode.removeChild( marker.element );
         }
-        delete this.sensors.markers[ id ];
+        delete this.markers[ id ];
     }
 
 
     clearDomMarkers() {
-        const ids = Object.keys( this.sensors.markers );
+        const ids = Object.keys( this.markers );
         for ( let i = 0; i < ids.length; i++ ) {
             this.removeDomMarker( ids[ i ] );
         }
@@ -155,13 +162,13 @@ export default class SensorsDomMarkers {
      * Project chart-space points to the markers layer (fixed screen size).
      */
     syncDomMarkers() {
-        if ( ! this.sensors.markerRoot || ! this.sensors.canvasHost ) {
+        if ( ! this.markerRoot || ! this.sensors.canvasHost ) {
             return;
         }
 
-        const ids = Object.keys( this.sensors.markers );
+        const ids = Object.keys( this.markers );
         for ( let i = 0; i < ids.length; i++ ) {
-            const marker = this.sensors.markers[ ids[ i ] ];
+            const marker = this.markers[ ids[ i ] ];
             this.projectToMarkerLayer( marker.chartPosition, marker.element );
         }
 

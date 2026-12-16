@@ -111,7 +111,7 @@ export default class SensorsContactFormat {
         const typeName = this.displayType( mesh );
         const iconName = this.sensors.domMarkers.iconNameForMesh( mesh );
         const stroke = this.sensors.domMarkers.colourCss( colour );
-        const iconSvg = String( this.sensors.icons[ iconName ] || '' )
+        const iconSvg = String( this.sensors.domMarkers.icons[ iconName ] || '' )
             .replace( /stroke:\s*#00FF00/gi, 'stroke:' + stroke );
         return '<span class="sensors_type_icon sensors_type_icon-'
             + this.escapeHtml( iconName )

@@ -89,7 +89,7 @@ export default class SensorsEvents {
 
         this._onContactsToggle = ( event ) => {
             event.preventDefault();
-            sensors.contactsTable.setContactsCollapsed( ! sensors.contactsCollapsed );
+            sensors.contactsTable.setContactsCollapsed( ! sensors.contactsTable.contactsCollapsed );
         };
 
         this._onMarkerClick = ( event ) => {
@@ -111,17 +111,17 @@ export default class SensorsEvents {
         if ( sensors.closeButton ) {
             sensors.closeButton.addEventListener( 'click', this._onClose );
         }
-        if ( sensors.lockButton ) {
-            sensors.lockButton.addEventListener( 'click', this._onLock );
+        if ( sensors.selection.lockButton ) {
+            sensors.selection.lockButton.addEventListener( 'click', this._onLock );
         }
-        if ( sensors.contactsToggle ) {
-            sensors.contactsToggle.addEventListener( 'click', this._onContactsToggle );
+        if ( sensors.contactsTable.contactsToggle ) {
+            sensors.contactsTable.contactsToggle.addEventListener( 'click', this._onContactsToggle );
         }
-        if ( sensors.contactsBody ) {
-            sensors.contactsBody.addEventListener( 'click', this._onContactsClick );
+        if ( sensors.contactsTable.contactsBody ) {
+            sensors.contactsTable.contactsBody.addEventListener( 'click', this._onContactsClick );
         }
-        if ( sensors.markerRoot ) {
-            sensors.markerRoot.addEventListener( 'click', this._onMarkerClick );
+        if ( sensors.domMarkers.markerRoot ) {
+            sensors.domMarkers.markerRoot.addEventListener( 'click', this._onMarkerClick );
         }
         if ( sensors.scene.canvas ) {
             sensors.scene.canvas.addEventListener( 'pointerdown', this._onPointerDown );
@@ -141,17 +141,17 @@ export default class SensorsEvents {
         if ( sensors.closeButton ) {
             sensors.closeButton.removeEventListener( 'click', this._onClose );
         }
-        if ( sensors.lockButton ) {
-            sensors.lockButton.removeEventListener( 'click', this._onLock );
+        if ( sensors.selection.lockButton ) {
+            sensors.selection.lockButton.removeEventListener( 'click', this._onLock );
         }
-        if ( sensors.contactsToggle ) {
-            sensors.contactsToggle.removeEventListener( 'click', this._onContactsToggle );
+        if ( sensors.contactsTable.contactsToggle ) {
+            sensors.contactsTable.contactsToggle.removeEventListener( 'click', this._onContactsToggle );
         }
-        if ( sensors.contactsBody ) {
-            sensors.contactsBody.removeEventListener( 'click', this._onContactsClick );
+        if ( sensors.contactsTable.contactsBody ) {
+            sensors.contactsTable.contactsBody.removeEventListener( 'click', this._onContactsClick );
         }
-        if ( sensors.markerRoot && this._onMarkerClick ) {
-            sensors.markerRoot.removeEventListener( 'click', this._onMarkerClick );
+        if ( sensors.domMarkers.markerRoot && this._onMarkerClick ) {
+            sensors.domMarkers.markerRoot.removeEventListener( 'click', this._onMarkerClick );
         }
         if ( sensors.scene.canvas ) {
             sensors.scene.canvas.removeEventListener( 'pointerdown', this._onPointerDown );

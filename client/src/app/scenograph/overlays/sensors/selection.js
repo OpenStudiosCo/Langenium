@@ -20,6 +20,24 @@ export default class SensorsSelection {
     constructor( sensors ) {
         this.sensors = sensors;
 
+        // Selection panel chrome.
+        const container = sensors.container;
+        this.panel = container
+            ? container.querySelector( '[data-sensors-panel]' )
+            : null;
+        this.nameElement = container
+            ? container.querySelector( '[data-sensors-name]' )
+            : null;
+        this.factionElement = container
+            ? container.querySelector( '[data-sensors-faction]' )
+            : null;
+        this.distanceElement = container
+            ? container.querySelector( '[data-sensors-distance]' )
+            : null;
+        this.lockButton = container
+            ? container.querySelector( '[data-action="lock-sensors-target"]' )
+            : null;
+
         // Scratch objects reused while picking.
         this._pointer = new THREE.Vector2();
         this._raycaster = new THREE.Raycaster();
@@ -81,23 +99,23 @@ export default class SensorsSelection {
         this.sensors.selectedUuid = null;
         this.sensors.selectedMesh = null;
         this.sensors.rangeGuide.hideSelectionGuide();
-        if ( this.sensors.panel ) {
-            this.sensors.panel.hidden = true;
+        if ( this.panel ) {
+            this.panel.hidden = true;
         }
-        if ( this.sensors.lockButton ) {
-            this.sensors.lockButton.disabled = true;
-            this.sensors.lockButton.textContent = 'Lock';
-            this.sensors.lockButton.setAttribute( 'aria-label', 'Lock sensors target' );
+        if ( this.lockButton ) {
+            this.lockButton.disabled = true;
+            this.lockButton.textContent = 'Lock';
+            this.lockButton.setAttribute( 'aria-label', 'Lock sensors target' );
         }
-        if ( this.sensors.nameElement ) {
-            this.sensors.nameElement.textContent = '—';
+        if ( this.nameElement ) {
+            this.nameElement.textContent = '—';
         }
-        if ( this.sensors.factionElement ) {
-            this.sensors.factionElement.textContent = '—';
-            this.sensors.factionElement.style.color = '';
+        if ( this.factionElement ) {
+            this.factionElement.textContent = '—';
+            this.factionElement.style.color = '';
         }
-        if ( this.sensors.distanceElement ) {
-            this.sensors.distanceElement.textContent = '—';
+        if ( this.distanceElement ) {
+            this.distanceElement.textContent = '—';
         }
     }
 
@@ -139,7 +157,7 @@ export default class SensorsSelection {
 
 
     syncPanel() {
-        if ( ! this.sensors.panel || ! this.sensors.selectedMesh ) {
+        if ( ! this.panel || ! this.sensors.selectedMesh ) {
             return;
         }
 
@@ -170,21 +188,21 @@ export default class SensorsSelection {
         const colour = this.sensors.format.blipColour( playerObject, targetObject );
         const alreadyLocked = this.isSelectedVisuallyLocked();
 
-        this.sensors.panel.hidden = false;
-        if ( this.sensors.nameElement ) {
-            this.sensors.nameElement.textContent = this.sensors.format.displayName( this.sensors.selectedMesh );
+        this.panel.hidden = false;
+        if ( this.nameElement ) {
+            this.nameElement.textContent = this.sensors.format.displayName( this.sensors.selectedMesh );
         }
-        if ( this.sensors.factionElement ) {
-            this.sensors.factionElement.textContent = faction;
-            this.sensors.factionElement.style.color = this.sensors.domMarkers.colourCss( colour );
+        if ( this.factionElement ) {
+            this.factionElement.textContent = faction;
+            this.factionElement.style.color = this.sensors.domMarkers.colourCss( colour );
         }
-        if ( this.sensors.distanceElement ) {
-            this.sensors.distanceElement.textContent = this.sensors.format.formatDistance( distance );
+        if ( this.distanceElement ) {
+            this.distanceElement.textContent = this.sensors.format.formatDistance( distance );
         }
-        if ( this.sensors.lockButton ) {
-            this.sensors.lockButton.disabled = false;
-            this.sensors.lockButton.textContent = alreadyLocked ? 'Release target' : 'Lock';
-            this.sensors.lockButton.setAttribute(
+        if ( this.lockButton ) {
+            this.lockButton.disabled = false;
+            this.lockButton.textContent = alreadyLocked ? 'Release target' : 'Lock';
+            this.lockButton.setAttribute(
                 'aria-label',
                 alreadyLocked ? 'Release visual lock' : 'Lock sensors target'
             );

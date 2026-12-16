@@ -175,8 +175,8 @@ export default class SensorsSelectionGuide {
         element.dataset.sensorsDistanceLabel = kind;
         element.setAttribute( 'aria-hidden', 'true' );
         element.hidden = true;
-        if ( this.sensors.markerRoot ) {
-            this.sensors.markerRoot.appendChild( element );
+        if ( this.sensors.domMarkers.markerRoot ) {
+            this.sensors.domMarkers.markerRoot.appendChild( element );
         }
         return {
             element,

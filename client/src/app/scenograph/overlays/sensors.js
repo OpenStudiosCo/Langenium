@@ -7,7 +7,6 @@
  */
 
 import l from '@/helpers/l.js';
-import { loadMapIcons } from '@/helpers/combat.js';
 import SensorsScene from '@/scenograph/overlays/sensors/scene.js';
 import SensorsChart from '@/scenograph/overlays/sensors/chart.js';
 import SensorsSelectionGuide from '@/scenograph/overlays/sensors/selection_guide.js';
@@ -31,53 +30,19 @@ export default class Sensors {
         this.canvasHost = this.container
             ? this.container.querySelector( '[data-sensors-canvas]' )
             : null;
-        this.panel = this.container
-            ? this.container.querySelector( '[data-sensors-panel]' )
-            : null;
-        this.nameElement = this.container
-            ? this.container.querySelector( '[data-sensors-name]' )
-            : null;
-        this.factionElement = this.container
-            ? this.container.querySelector( '[data-sensors-faction]' )
-            : null;
-        this.distanceElement = this.container
-            ? this.container.querySelector( '[data-sensors-distance]' )
-            : null;
         this.closeButton = this.container
             ? this.container.querySelector( '[data-action="close-sensors"]' )
             : null;
-        this.lockButton = this.container
-            ? this.container.querySelector( '[data-action="lock-sensors-target"]' )
-            : null;
-        this.contactsRoot = this.container
-            ? this.container.querySelector( '[data-sensors-contacts]' )
-            : null;
-        this.contactsBody = this.container
-            ? this.container.querySelector( '[data-sensors-contacts-body]' )
-            : null;
-        this.contactsCount = this.container
-            ? this.container.querySelector( '[data-sensors-contacts-count]' )
-            : null;
-        this.contactsToggle = this.container
-            ? this.container.querySelector( '[data-action="toggle-sensors-contacts"]' )
-            : null;
 
         this.open = false;
-        this.contactsCollapsed = false;
         this.selectedUuid = null;
         this.selectedMesh = null;
         this.blips = {};
-        this.markers = {};
-        this.icons = loadMapIcons();
         // Scratch vectors shared by several subsystems; single-owner ones live
         // on the subsystem that uses them.
         this._lineStart = new THREE.Vector3();
         this._worldPos = new THREE.Vector3();
         this._playerWorld = new THREE.Vector3();
-
-        this.markerRoot = this.container
-            ? this.container.querySelector( '[data-sensors-markers]' )
-            : null;
 
         this.format = new SensorsContactFormat( this );
         this.chart = new SensorsChart( this );

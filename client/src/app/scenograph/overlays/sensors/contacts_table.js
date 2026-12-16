@@ -14,6 +14,21 @@ export default class SensorsContactsTable {
 
     constructor( sensors ) {
         this.sensors = sensors;
+
+        const container = sensors.container;
+        this.contactsRoot = container
+            ? container.querySelector( '[data-sensors-contacts]' )
+            : null;
+        this.contactsBody = container
+            ? container.querySelector( '[data-sensors-contacts-body]' )
+            : null;
+        this.contactsCount = container
+            ? container.querySelector( '[data-sensors-contacts-count]' )
+            : null;
+        this.contactsToggle = container
+            ? container.querySelector( '[data-action="toggle-sensors-contacts"]' )
+            : null;
+        this.contactsCollapsed = false;
     }
 
 
@@ -26,14 +41,14 @@ export default class SensorsContactsTable {
 
 
     setContactsCollapsed( collapsed ) {
-        this.sensors.contactsCollapsed = !! collapsed;
-        if ( this.sensors.contactsRoot ) {
-            this.sensors.contactsRoot.dataset.collapsed = this.sensors.contactsCollapsed ? 'true' : 'false';
+        this.contactsCollapsed = !! collapsed;
+        if ( this.contactsRoot ) {
+            this.contactsRoot.dataset.collapsed = this.contactsCollapsed ? 'true' : 'false';
         }
-        if ( this.sensors.contactsToggle ) {
-            this.sensors.contactsToggle.setAttribute(
+        if ( this.contactsToggle ) {
+            this.contactsToggle.setAttribute(
                 'aria-expanded',
-                this.sensors.contactsCollapsed ? 'false' : 'true'
+                this.contactsCollapsed ? 'false' : 'true'
             );
         }
     }
@@ -42,7 +57,7 @@ export default class SensorsContactsTable {
      * Selectable contact list: Name, Type, Distance (nearest first).
      */
     syncContactsTable() {
-        if ( ! this.sensors.contactsBody ) {
+        if ( ! this.contactsBody ) {
             return;
         }
 
@@ -76,8 +91,8 @@ export default class SensorsContactsTable {
 
         rows.sort( ( a, b ) => a.distance - b.distance );
 
-        if ( this.sensors.contactsCount ) {
-            this.sensors.contactsCount.textContent = String( rows.length );
+        if ( this.contactsCount ) {
+            this.contactsCount.textContent = String( rows.length );
         }
 
         const signature = rows.map( ( row ) => {
@@ -105,11 +120,11 @@ export default class SensorsContactsTable {
                     + this.sensors.format.escapeHtml( this.sensors.format.formatDistance( row.distance ) )
                     + '</td></tr>';
             }
-            this.sensors.contactsBody.innerHTML = html;
+            this.contactsBody.innerHTML = html;
             return;
         }
 
-        const trs = this.sensors.contactsBody.querySelectorAll( '[data-sensors-contact]' );
+        const trs = this.contactsBody.querySelectorAll( '[data-sensors-contact]' );
         for ( let i = 0; i < rows.length && i < trs.length; i++ ) {
             const tr = trs[ i ];
             // Order can drift as distances change; rebuild when uuid order shifts.

@@ -108,7 +108,7 @@ export default class SensorsSelection {
     clearSelection() {
         this.selectedUuid = null;
         this.selectedMesh = null;
-        this.sensors.rangeGuide.hideSelectionGuide();
+        this.sensors.selectionGuide.hideSelectionGuide();
         if ( this.panel ) {
             this.panel.hidden = true;
         }

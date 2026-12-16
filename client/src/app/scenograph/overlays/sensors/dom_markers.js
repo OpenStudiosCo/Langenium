@@ -172,7 +172,7 @@ export default class SensorsDomMarkers {
             this.projectToMarkerLayer( marker.chartPosition, marker.element );
         }
 
-        this.sensors.rangeGuide.syncDistanceLabels();
+        this.sensors.selectionGuide.syncDistanceLabels();
     }
 
     /**

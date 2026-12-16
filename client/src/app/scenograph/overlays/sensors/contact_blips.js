@@ -1,7 +1,7 @@
 /***
- * @name            SensorsBlips
+ * @name            SensorsContactBlips
  * @description     Structure ghosts and chart blip presentation
- * @namespace       l.scenograph.overlays.sensors.blips
+ * @namespace       l.scenograph.overlays.sensors.contactBlips
  * @memberof        l.scenograph.overlays.sensors
  * @global
  */
@@ -20,7 +20,7 @@ import {
 } from '@/scenograph/overlays/sensors/constants.js';
 import * as THREE from 'three';
 
-export default class SensorsBlips {
+export default class SensorsContactBlips {
 
     sensors;
 
@@ -115,7 +115,7 @@ export default class SensorsBlips {
             return blip;
         }
 
-        const wantsStructure = this.sensors.poiMarkers.isStructureMesh( sourceMesh );
+        const wantsStructure = this.sensors.contactSource.isStructureMesh( sourceMesh );
         if ( wantsStructure ) {
             blip = sourceMesh.clone( true );
             blip.userData = {
@@ -233,7 +233,7 @@ export default class SensorsBlips {
         }
 
         const playerObject = playerMesh.userData && playerMesh.userData.object;
-        const contacts = this.sensors.poiMarkers.getSensorContacts();
+        const contacts = this.sensors.contactSource.getSensorContacts();
         const seen = {};
         const seaLevel = getWaterSurfaceY();
 
@@ -348,10 +348,10 @@ export default class SensorsBlips {
 
         if ( this.sensors.selection.selectedUuid && this.sensors.selection.selectedMesh ) {
             const selectedBlip = this.blips[ this.sensors.selection.selectedUuid ];
-            this.sensors.rangeGuide.syncSelectionGuide( selectedBlip );
+            this.sensors.selectionGuide.syncSelectionGuide( selectedBlip );
         }
         else {
-            this.sensors.rangeGuide.hideSelectionGuide();
+            this.sensors.selectionGuide.hideSelectionGuide();
         }
     }
 
@@ -362,7 +362,7 @@ export default class SensorsBlips {
      * therefore must only reference global objects or properties.
      *
      * @method animate
-     * @memberof SensorsBlips
+     * @memberof SensorsContactBlips
      * @global
      * @note All references within this method should be globally accessible.
     **/

@@ -20,7 +20,7 @@ import * as THREE from 'three';
 export default class SensorsSelectionGuide {
 
     sensors;
-    selectionGuide;
+    group;
     selectionGroundGeom;
     selectionGroundLine;
     selectionVerticalGeom;
@@ -55,8 +55,8 @@ export default class SensorsSelectionGuide {
      * a direct diagonal with distance labels on each segment.
      */
     buildSelectionGuide() {
-        this.selectionGuide = new THREE.Group();
-        this.selectionGuide.visible = false;
+        this.group = new THREE.Group();
+        this.group.visible = false;
 
         const lineMaterial = new THREE.LineBasicMaterial( {
             color: COLOUR_SELECTED,
@@ -69,7 +69,7 @@ export default class SensorsSelectionGuide {
             new THREE.Vector3( 0, 0, 0 ),
         ] );
         this.selectionGroundLine = new THREE.Line( this.selectionGroundGeom, lineMaterial );
-        this.selectionGuide.add( this.selectionGroundLine );
+        this.group.add( this.selectionGroundLine );
 
         this.selectionVerticalGeom = new THREE.BufferGeometry().setFromPoints( [
             new THREE.Vector3( 0, 0, 0 ),
@@ -79,7 +79,7 @@ export default class SensorsSelectionGuide {
             this.selectionVerticalGeom,
             lineMaterial.clone()
         );
-        this.selectionGuide.add( this.selectionVerticalLine );
+        this.group.add( this.selectionVerticalLine );
 
         this.selectionDiagonalGeom = new THREE.BufferGeometry().setFromPoints( [
             new THREE.Vector3( 0, 0, 0 ),
@@ -90,7 +90,7 @@ export default class SensorsSelectionGuide {
             lineMaterial.clone()
         );
         this.selectionDiagonalLine.material.opacity = 0.7;
-        this.selectionGuide.add( this.selectionDiagonalLine );
+        this.group.add( this.selectionDiagonalLine );
 
         // Fixed-size DOM text; projected each frame like contact markers.
         this.selectionPlanarLabel = this.createDistanceLabel( 'planar' );
@@ -98,10 +98,10 @@ export default class SensorsSelectionGuide {
         this.selectionDirectLabel = this.createDistanceLabel( 'direct' );
 
         this.selectionNubs = new THREE.Group();
-        this.selectionGuide.add( this.selectionNubs );
+        this.group.add( this.selectionNubs );
         this._nubPool = [];
 
-        return this.selectionGuide;
+        return this.group;
     }
 
     /**
@@ -258,8 +258,8 @@ export default class SensorsSelectionGuide {
 
 
     hideSelectionGuide() {
-        if ( this.selectionGuide ) {
-            this.selectionGuide.visible = false;
+        if ( this.group ) {
+            this.group.visible = false;
         }
         this.clearDistanceNubs();
         this.hideDistanceLabels();
@@ -267,7 +267,7 @@ export default class SensorsSelectionGuide {
 
 
     syncSelectionGuide( blip ) {
-        if ( ! this.selectionGuide || ! blip ) {
+        if ( ! this.group || ! blip ) {
             this.hideSelectionGuide();
             return;
         }
@@ -365,7 +365,7 @@ export default class SensorsSelectionGuide {
             this.hideDistanceLabel( this.selectionDirectLabel );
         }
 
-        this.selectionGuide.visible = true;
+        this.group.visible = true;
     }
 
     /**

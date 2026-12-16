@@ -1,7 +1,7 @@
 /***
- * @name            SensorsPoiMarkers
- * @description     Point-of-interest contact discovery for the sensors chart
- * @namespace       l.scenograph.overlays.sensors.poiMarkers
+ * @name            SensorsContactSource
+ * @description     Contact discovery for the sensors chart (scanner targets, structures and craft registries)
+ * @namespace       l.scenograph.overlays.sensors.contactSource
  * @memberof        l.scenograph.overlays.sensors
  * @global
  */
@@ -12,7 +12,7 @@ import {
     getPlayerMesh,
 } from '@/helpers/combat.js';
 
-export default class SensorsPoiMarkers {
+export default class SensorsContactSource {
 
     sensors;
 

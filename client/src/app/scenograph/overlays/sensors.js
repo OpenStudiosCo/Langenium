@@ -12,11 +12,11 @@ import SensorsChart from '@/scenograph/overlays/sensors/chart.js';
 import SensorsSelectionGuide from '@/scenograph/overlays/sensors/selection_guide.js';
 import SensorsDomMarkers from '@/scenograph/overlays/sensors/dom_markers.js';
 import SensorsContactFormat from '@/scenograph/overlays/sensors/contact_format.js';
-import SensorsBlips from '@/scenograph/overlays/sensors/blips.js';
+import SensorsContactBlips from '@/scenograph/overlays/sensors/contact_blips.js';
 import SensorsSelection from '@/scenograph/overlays/sensors/selection.js';
 import SensorsContactsTable from '@/scenograph/overlays/sensors/contacts_table.js';
 import SensorsEvents from '@/scenograph/overlays/sensors/events.js';
-import SensorsPoiMarkers from '@/scenograph/overlays/sensors/poi_markers.js';
+import SensorsContactSource from '@/scenograph/overlays/sensors/contact_source.js';
 
 /**
  * Vendor libs and base class.
@@ -43,17 +43,17 @@ export default class Sensors {
 
         this.format = new SensorsContactFormat( this );
         this.chart = new SensorsChart( this );
-        this.rangeGuide = new SensorsSelectionGuide( this );
+        this.selectionGuide = new SensorsSelectionGuide( this );
         this.domMarkers = new SensorsDomMarkers( this );
-        this.poiMarkers = new SensorsPoiMarkers( this );
-        this.contactBlips = new SensorsBlips( this );
+        this.contactSource = new SensorsContactSource( this );
+        this.contactBlips = new SensorsContactBlips( this );
         this.selection = new SensorsSelection( this );
         this.contactsTable = new SensorsContactsTable( this );
         this.events = new SensorsEvents( this );
 
         this.scene = new SensorsScene( this );
         this.chart.build( this.scene.root );
-        this.rangeGuide.build( this.scene.root );
+        this.selectionGuide.build( this.scene.root );
 
         this.events.bind();
         this.close();
@@ -120,7 +120,7 @@ export default class Sensors {
         this.domMarkers.clearDomMarkers();
 
         this.chart.dispose();
-        this.rangeGuide.dispose();
+        this.selectionGuide.dispose();
         this.scene.dispose();
     }
 

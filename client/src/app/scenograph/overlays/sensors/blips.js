@@ -131,7 +131,7 @@ export default class SensorsBlips {
             blip.userData.targetUuid = uuid;
         }
 
-        this.sensors.blipRoot.add( blip );
+        this.sensors.scene.blipRoot.add( blip );
         this.sensors.blips[ uuid ] = blip;
         return blip;
     }
@@ -158,7 +158,7 @@ export default class SensorsBlips {
             return;
         }
         this.sensors.domMarkers.removeDomMarker( uuid );
-        this.sensors.blipRoot.remove( blip );
+        this.sensors.scene.blipRoot.remove( blip );
         this.disposeObject3D( blip );
         delete this.sensors.blips[ uuid ];
     }
@@ -194,8 +194,8 @@ export default class SensorsBlips {
         playerMesh.getWorldPosition( this.sensors._playerWorld );
         // Player rides above the chart plane by true altitude (sea-relative).
         const playerChartY = ( this.sensors._playerWorld.y - seaLevel ) * WORLD_SCALE;
-        if ( this.sensors.playerBlip ) {
-            this.sensors.playerBlip.position.set( 0, playerChartY, 0 );
+        if ( this.sensors.chart.playerBlip ) {
+            this.sensors.chart.playerBlip.position.set( 0, playerChartY, 0 );
         }
         const playerMarker = this.sensors.domMarkers.ensureDomMarker(
             PLAYER_MARKER_ID,
@@ -304,10 +304,8 @@ export default class SensorsBlips {
             const selectedBlip = this.sensors.blips[ this.sensors.selectedUuid ];
             this.sensors.rangeGuide.syncSelectionGuide( selectedBlip );
         }
-        else if ( this.sensors.selectionGuide ) {
-            this.sensors.selectionGuide.visible = false;
-            this.sensors.rangeGuide.clearDistanceNubs();
-            this.sensors.rangeGuide.hideDistanceLabels();
+        else {
+            this.sensors.rangeGuide.hideSelectionGuide();
         }
     }
 

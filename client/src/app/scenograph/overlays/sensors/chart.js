@@ -1,5 +1,5 @@
 /***
- * @name            SensorsChartScene
+ * @name            SensorsChart
  * @description     Sensors chart grid, player anchor, and view frustum
  * @namespace       l.scenograph.overlays.sensors.chart
  * @memberof        l.scenograph.overlays.sensors
@@ -19,12 +19,27 @@ import {
 } from '@/scenograph/overlays/sensors/constants.js';
 import * as THREE from 'three';
 
-export default class SensorsChartScene {
+export default class SensorsChart {
 
     sensors;
+    playerBlip;
+    viewFrustum;
+    viewFrustumGeom;
+    viewFrustumLines;
+    viewFrustumFarGeom;
+    viewFrustumFarFill;
 
     constructor( sensors ) {
         this.sensors = sensors;
+    }
+
+    /**
+     * Add the chart content to the sensors scene.
+     */
+    build( root ) {
+        root.add( this.buildGrid() );
+        root.add( this.buildPlayerBlip() );
+        root.add( this.buildViewFrustum() );
     }
 
     /**
@@ -172,33 +187,33 @@ export default class SensorsChartScene {
 
     buildPlayerBlip() {
         // Invisible chart anchor — the visible player mark is a DOM overlay icon.
-        this.sensors.playerBlip = new THREE.Object3D();
-        this.sensors.playerBlip.position.set( 0, 0, 0 );
-        this.sensors.playerBlip.userData.sensorsBlip = true;
-        this.sensors.playerBlip.userData.isPlayer = true;
-        return this.sensors.playerBlip;
+        this.playerBlip = new THREE.Object3D();
+        this.playerBlip.position.set( 0, 0, 0 );
+        this.playerBlip.userData.sensorsBlip = true;
+        this.playerBlip.userData.isPlayer = true;
+        return this.playerBlip;
     }
 
     /**
      * Subtle wireframe view box matching the flight camera FOV / look direction.
      */
     buildViewFrustum() {
-        this.sensors.viewFrustum = new THREE.Group();
+        this.viewFrustum = new THREE.Group();
 
         const positions = new Float32Array( 8 * 3 );
-        this.sensors.viewFrustumGeom = new THREE.BufferGeometry();
-        this.sensors.viewFrustumGeom.setAttribute(
+        this.viewFrustumGeom = new THREE.BufferGeometry();
+        this.viewFrustumGeom.setAttribute(
             'position',
             new THREE.BufferAttribute( positions, 3 )
         );
-        this.sensors.viewFrustumGeom.setIndex( [
+        this.viewFrustumGeom.setIndex( [
             0, 1, 1, 2, 2, 3, 3, 0,
             4, 5, 5, 6, 6, 7, 7, 4,
             0, 4, 1, 5, 2, 6, 3, 7,
         ] );
 
-        this.sensors.viewFrustumLines = new THREE.LineSegments(
-            this.sensors.viewFrustumGeom,
+        this.viewFrustumLines = new THREE.LineSegments(
+            this.viewFrustumGeom,
             new THREE.LineBasicMaterial( {
                 color: COLOUR_VIEW,
                 transparent: true,
@@ -206,16 +221,16 @@ export default class SensorsChartScene {
                 depthWrite: false,
             } )
         );
-        this.sensors.viewFrustum.add( this.sensors.viewFrustumLines );
+        this.viewFrustum.add( this.viewFrustumLines );
 
-        this.sensors.viewFrustumFarGeom = new THREE.BufferGeometry();
-        this.sensors.viewFrustumFarGeom.setAttribute(
+        this.viewFrustumFarGeom = new THREE.BufferGeometry();
+        this.viewFrustumFarGeom.setAttribute(
             'position',
             new THREE.BufferAttribute( new Float32Array( 4 * 3 ), 3 )
         );
-        this.sensors.viewFrustumFarGeom.setIndex( [ 0, 1, 2, 0, 2, 3 ] );
-        this.sensors.viewFrustumFarFill = new THREE.Mesh(
-            this.sensors.viewFrustumFarGeom,
+        this.viewFrustumFarGeom.setIndex( [ 0, 1, 2, 0, 2, 3 ] );
+        this.viewFrustumFarFill = new THREE.Mesh(
+            this.viewFrustumFarGeom,
             new THREE.MeshBasicMaterial( {
                 color: COLOUR_VIEW,
                 transparent: true,
@@ -224,15 +239,15 @@ export default class SensorsChartScene {
                 side: THREE.DoubleSide,
             } )
         );
-        this.sensors.viewFrustum.add( this.sensors.viewFrustumFarFill );
+        this.viewFrustum.add( this.viewFrustumFarFill );
 
-        return this.sensors.viewFrustum;
+        return this.viewFrustum;
     }
 
 
     syncViewFrustum() {
         const cam = l.scenograph.cameras && l.scenograph.cameras.player;
-        if ( ! cam || ! this.sensors.viewFrustum || ! this.sensors.viewFrustumGeom ) {
+        if ( ! cam || ! this.viewFrustum || ! this.viewFrustumGeom ) {
             return;
         }
 
@@ -251,7 +266,7 @@ export default class SensorsChartScene {
         const farW = farH * aspect;
 
         // Camera-local space: look down -Z (Three.js convention).
-        const p = this.sensors.viewFrustumGeom.attributes.position;
+        const p = this.viewFrustumGeom.attributes.position;
         p.setXYZ( 0, -nearW, nearH, -near );
         p.setXYZ( 1, nearW, nearH, -near );
         p.setXYZ( 2, nearW, -nearH, -near );
@@ -261,15 +276,15 @@ export default class SensorsChartScene {
         p.setXYZ( 6, farW, -farH, -far );
         p.setXYZ( 7, -farW, -farH, -far );
         p.needsUpdate = true;
-        this.sensors.viewFrustumGeom.computeBoundingSphere();
+        this.viewFrustumGeom.computeBoundingSphere();
 
-        const fp = this.sensors.viewFrustumFarGeom.attributes.position;
+        const fp = this.viewFrustumFarGeom.attributes.position;
         fp.setXYZ( 0, -farW, farH, -far );
         fp.setXYZ( 1, farW, farH, -far );
         fp.setXYZ( 2, farW, -farH, -far );
         fp.setXYZ( 3, -farW, -farH, -far );
         fp.needsUpdate = true;
-        this.sensors.viewFrustumFarGeom.computeBoundingSphere();
+        this.viewFrustumFarGeom.computeBoundingSphere();
 
         // Match player altitude on the chart (ignore the icon lift above the mark).
         const seaLevel = this.sensors.format.getWaterSurfaceY();
@@ -279,28 +294,10 @@ export default class SensorsChartScene {
             playerMesh.getWorldPosition( this.sensors._playerWorld );
             frustumY = ( this.sensors._playerWorld.y - seaLevel ) * WORLD_SCALE;
         }
-        this.sensors.viewFrustum.position.set( 0, frustumY, 0 );
-        this.sensors.viewFrustum.quaternion.copy( cam.quaternion );
+        this.viewFrustum.position.set( 0, frustumY, 0 );
+        this.viewFrustum.quaternion.copy( cam.quaternion );
     }
 
-
-    syncSize() {
-        if ( ! this.sensors.canvasHost || ! this.sensors.renderer ) {
-            return;
-        }
-
-        const width = Math.max( 1, this.sensors.canvasHost.clientWidth || window.innerWidth );
-        const height = Math.max( 1, this.sensors.canvasHost.clientHeight || window.innerHeight );
-        const pixelRatio = Math.min( window.devicePixelRatio || 1, 2 );
-
-        this.sensors.renderer.setPixelRatio( pixelRatio );
-        this.sensors.renderer.getSize( this.sensors._size );
-        if ( this.sensors._size.x !== width || this.sensors._size.y !== height ) {
-            this.sensors.renderer.setSize( width, height, false );
-            this.sensors.camera.aspect = width / height;
-            this.sensors.camera.updateProjectionMatrix();
-        }
-    }
 
     /**
      * Animate hook.
@@ -308,10 +305,10 @@ export default class SensorsChartScene {
      * This method is called within the main animation loop and
      * therefore must only reference global objects or properties.
      *
-     * Chart size, view frustum, and orbit damping — before blips/markers.
+     * Chart view frustum — before blips/markers.
      *
      * @method animate
-     * @memberof SensorsChartScene
+     * @memberof SensorsChart
      * @global
      * @note All references within this method should be globally accessible.
     **/
@@ -321,11 +318,24 @@ export default class SensorsChartScene {
             return;
         }
 
-        sensors.chart.syncSize();
         sensors.chart.syncViewFrustum();
-        if ( sensors.controls ) {
-            sensors.controls.update();
+    }
+
+
+    dispose() {
+        if ( this.viewFrustumGeom ) {
+            this.viewFrustumGeom.dispose();
         }
+        if ( this.viewFrustumFarGeom ) {
+            this.viewFrustumFarGeom.dispose();
+        }
+        if ( this.viewFrustumLines && this.viewFrustumLines.material ) {
+            this.viewFrustumLines.material.dispose();
+        }
+        if ( this.viewFrustumFarFill && this.viewFrustumFarFill.material ) {
+            this.viewFrustumFarFill.material.dispose();
+        }
+        this.playerBlip = null;
     }
 
 }

@@ -15,9 +15,28 @@ import * as THREE from 'three';
 export default class SensorsSelectionGuide {
 
     sensors;
+    selectionGuide;
+    selectionGroundGeom;
+    selectionGroundLine;
+    selectionVerticalGeom;
+    selectionVerticalLine;
+    selectionDiagonalGeom;
+    selectionDiagonalLine;
+    selectionPlanarLabel;
+    selectionVerticalLabel;
+    selectionDirectLabel;
+    selectionNubs;
+    _nubPool;
 
     constructor( sensors ) {
         this.sensors = sensors;
+    }
+
+    /**
+     * Add the selection guide to the sensors scene.
+     */
+    build( root ) {
+        root.add( this.buildSelectionGuide() );
     }
 
     /**
@@ -25,8 +44,8 @@ export default class SensorsSelectionGuide {
      * a direct diagonal with distance labels on each segment.
      */
     buildSelectionGuide() {
-        this.sensors.selectionGuide = new THREE.Group();
-        this.sensors.selectionGuide.visible = false;
+        this.selectionGuide = new THREE.Group();
+        this.selectionGuide.visible = false;
 
         const lineMaterial = new THREE.LineBasicMaterial( {
             color: COLOUR_SELECTED,
@@ -34,44 +53,44 @@ export default class SensorsSelectionGuide {
             opacity: 0.9,
         } );
 
-        this.sensors.selectionGroundGeom = new THREE.BufferGeometry().setFromPoints( [
+        this.selectionGroundGeom = new THREE.BufferGeometry().setFromPoints( [
             new THREE.Vector3( 0, 0, 0 ),
             new THREE.Vector3( 0, 0, 0 ),
         ] );
-        this.sensors.selectionGroundLine = new THREE.Line( this.sensors.selectionGroundGeom, lineMaterial );
-        this.sensors.selectionGuide.add( this.sensors.selectionGroundLine );
+        this.selectionGroundLine = new THREE.Line( this.selectionGroundGeom, lineMaterial );
+        this.selectionGuide.add( this.selectionGroundLine );
 
-        this.sensors.selectionVerticalGeom = new THREE.BufferGeometry().setFromPoints( [
+        this.selectionVerticalGeom = new THREE.BufferGeometry().setFromPoints( [
             new THREE.Vector3( 0, 0, 0 ),
             new THREE.Vector3( 0, 0, 0 ),
         ] );
-        this.sensors.selectionVerticalLine = new THREE.Line(
-            this.sensors.selectionVerticalGeom,
+        this.selectionVerticalLine = new THREE.Line(
+            this.selectionVerticalGeom,
             lineMaterial.clone()
         );
-        this.sensors.selectionGuide.add( this.sensors.selectionVerticalLine );
+        this.selectionGuide.add( this.selectionVerticalLine );
 
-        this.sensors.selectionDiagonalGeom = new THREE.BufferGeometry().setFromPoints( [
+        this.selectionDiagonalGeom = new THREE.BufferGeometry().setFromPoints( [
             new THREE.Vector3( 0, 0, 0 ),
             new THREE.Vector3( 0, 0, 0 ),
         ] );
-        this.sensors.selectionDiagonalLine = new THREE.Line(
-            this.sensors.selectionDiagonalGeom,
+        this.selectionDiagonalLine = new THREE.Line(
+            this.selectionDiagonalGeom,
             lineMaterial.clone()
         );
-        this.sensors.selectionDiagonalLine.material.opacity = 0.7;
-        this.sensors.selectionGuide.add( this.sensors.selectionDiagonalLine );
+        this.selectionDiagonalLine.material.opacity = 0.7;
+        this.selectionGuide.add( this.selectionDiagonalLine );
 
         // Fixed-size DOM text; projected each frame like contact markers.
-        this.sensors.selectionPlanarLabel = this.createDistanceLabel( 'planar' );
-        this.sensors.selectionVerticalLabel = this.createDistanceLabel( 'vertical' );
-        this.sensors.selectionDirectLabel = this.createDistanceLabel( 'direct' );
+        this.selectionPlanarLabel = this.createDistanceLabel( 'planar' );
+        this.selectionVerticalLabel = this.createDistanceLabel( 'vertical' );
+        this.selectionDirectLabel = this.createDistanceLabel( 'direct' );
 
-        this.sensors.selectionNubs = new THREE.Group();
-        this.sensors.selectionGuide.add( this.sensors.selectionNubs );
-        this.sensors._nubPool = [];
+        this.selectionNubs = new THREE.Group();
+        this.selectionGuide.add( this.selectionNubs );
+        this._nubPool = [];
 
-        return this.sensors.selectionGuide;
+        return this.selectionGuide;
     }
 
     /**
@@ -97,11 +116,11 @@ export default class SensorsSelectionGuide {
 
 
     clearDistanceNubs() {
-        if ( ! this.sensors.selectionNubs ) {
+        if ( ! this.selectionNubs ) {
             return;
         }
-        for ( let i = 0; i < this.sensors._nubPool.length; i++ ) {
-            this.sensors._nubPool[ i ].visible = false;
+        for ( let i = 0; i < this._nubPool.length; i++ ) {
+            this._nubPool[ i ].visible = false;
         }
     }
 
@@ -109,7 +128,7 @@ export default class SensorsSelectionGuide {
      * Place nubs along a sensors-space segment for every 10 km of world range.
      */
     placeDistanceNubs( from, to, worldLength, startPoolIndex ) {
-        if ( ! this.sensors.selectionNubs || worldLength < DISTANCE_NUB_METRES ) {
+        if ( ! this.selectionNubs || worldLength < DISTANCE_NUB_METRES ) {
             return startPoolIndex;
         }
 
@@ -127,12 +146,12 @@ export default class SensorsSelectionGuide {
                 break;
             }
             const t = worldAlong / worldLength;
-            if ( ! this.sensors._nubPool[ poolIndex ] ) {
+            if ( ! this._nubPool[ poolIndex ] ) {
                 const nub = this.createDistanceNub();
-                this.sensors._nubPool[ poolIndex ] = nub;
-                this.sensors.selectionNubs.add( nub );
+                this._nubPool[ poolIndex ] = nub;
+                this.selectionNubs.add( nub );
             }
-            const nub = this.sensors._nubPool[ poolIndex ];
+            const nub = this._nubPool[ poolIndex ];
             nub.position.lerpVectors( from, to, t );
             nub.visible = true;
             poolIndex += 1;
@@ -186,9 +205,9 @@ export default class SensorsSelectionGuide {
 
 
     hideDistanceLabels() {
-        this.hideDistanceLabel( this.sensors.selectionPlanarLabel );
-        this.hideDistanceLabel( this.sensors.selectionVerticalLabel );
-        this.hideDistanceLabel( this.sensors.selectionDirectLabel );
+        this.hideDistanceLabel( this.selectionPlanarLabel );
+        this.hideDistanceLabel( this.selectionVerticalLabel );
+        this.hideDistanceLabel( this.selectionDirectLabel );
     }
 
 
@@ -227,13 +246,18 @@ export default class SensorsSelectionGuide {
     }
 
 
+    hideSelectionGuide() {
+        if ( this.selectionGuide ) {
+            this.selectionGuide.visible = false;
+        }
+        this.clearDistanceNubs();
+        this.hideDistanceLabels();
+    }
+
+
     syncSelectionGuide( blip ) {
-        if ( ! this.sensors.selectionGuide || ! blip ) {
-            if ( this.sensors.selectionGuide ) {
-                this.sensors.selectionGuide.visible = false;
-            }
-            this.clearDistanceNubs();
-            this.hideDistanceLabels();
+        if ( ! this.selectionGuide || ! blip ) {
+            this.hideSelectionGuide();
             return;
         }
 
@@ -242,7 +266,8 @@ export default class SensorsSelectionGuide {
             ? this.sensors._guideTarget.copy( blip.userData.guidePosition )
             : blip.position;
         const ranges = this.getSelectionWorldRanges();
-        const playerY = this.sensors.playerBlip ? this.sensors.playerBlip.position.y : 0;
+        const playerBlip = this.sensors.chart.playerBlip;
+        const playerY = playerBlip ? playerBlip.position.y : 0;
         // Foot of the altitude stem on the player's own altitude plane (not sea level).
         this.sensors._groundPoint.set( targetPos.x, playerY, targetPos.z );
         this.clearDistanceNubs();
@@ -251,7 +276,7 @@ export default class SensorsSelectionGuide {
         // 1. Planar run on the player's plane: centre → under the contact.
         this.sensors._lineStart.set( 0, playerY, 0 );
         this.sensors._lineEnd.copy( this.sensors._groundPoint );
-        this.setLineEndpoints( this.sensors.selectionGroundGeom, this.sensors._lineStart, this.sensors._lineEnd );
+        this.setLineEndpoints( this.selectionGroundGeom, this.sensors._lineStart, this.sensors._lineEnd );
         nubIndex = this.placeDistanceNubs(
             this.sensors._lineStart,
             this.sensors._lineEnd,
@@ -264,18 +289,18 @@ export default class SensorsSelectionGuide {
             playerY + 0.8,
             targetPos.z * 0.5
         );
-        this.sensors.selectionPlanarLabel.chartPosition.copy( this.sensors._labelMid );
+        this.selectionPlanarLabel.chartPosition.copy( this.sensors._labelMid );
         this.setDistanceLabelText(
-            this.sensors.selectionPlanarLabel,
+            this.selectionPlanarLabel,
             this.sensors.format.formatDistance( ranges.planar )
         );
 
         // 2. Vertical stem + 3. direct diagonal when the contact is off that plane.
         const elevationDelta = Math.abs( targetPos.y - playerY );
         if ( elevationDelta > 0.15 ) {
-            this.sensors.selectionVerticalLine.visible = true;
+            this.selectionVerticalLine.visible = true;
             this.setLineEndpoints(
-                this.sensors.selectionVerticalGeom,
+                this.selectionVerticalGeom,
                 this.sensors._groundPoint,
                 targetPos
             );
@@ -290,15 +315,15 @@ export default class SensorsSelectionGuide {
                 ( playerY + targetPos.y ) * 0.5,
                 targetPos.z
             );
-            this.sensors.selectionVerticalLabel.chartPosition.copy( this.sensors._labelMid );
+            this.selectionVerticalLabel.chartPosition.copy( this.sensors._labelMid );
             this.setDistanceLabelText(
-                this.sensors.selectionVerticalLabel,
+                this.selectionVerticalLabel,
                 this.sensors.format.formatDistance( ranges.vertical )
             );
 
             this.sensors._lineStart.set( 0, playerY, 0 );
             this.setLineEndpoints(
-                this.sensors.selectionDiagonalGeom,
+                this.selectionDiagonalGeom,
                 this.sensors._lineStart,
                 targetPos
             );
@@ -308,7 +333,7 @@ export default class SensorsSelectionGuide {
                 ranges.direct,
                 nubIndex
             );
-            this.sensors.selectionDiagonalLine.visible = true;
+            this.selectionDiagonalLine.visible = true;
             this.sensors._labelMid.set(
                 targetPos.x * 0.5,
                 ( playerY + targetPos.y ) * 0.5,
@@ -316,20 +341,20 @@ export default class SensorsSelectionGuide {
             );
             // Nudge the direct label off the diagonal slightly so it stays readable.
             this.sensors._labelMid.y += 1.2;
-            this.sensors.selectionDirectLabel.chartPosition.copy( this.sensors._labelMid );
+            this.selectionDirectLabel.chartPosition.copy( this.sensors._labelMid );
             this.setDistanceLabelText(
-                this.sensors.selectionDirectLabel,
+                this.selectionDirectLabel,
                 this.sensors.format.formatDistance( ranges.direct )
             );
         }
         else {
-            this.sensors.selectionVerticalLine.visible = false;
-            this.sensors.selectionDiagonalLine.visible = false;
-            this.hideDistanceLabel( this.sensors.selectionVerticalLabel );
-            this.hideDistanceLabel( this.sensors.selectionDirectLabel );
+            this.selectionVerticalLine.visible = false;
+            this.selectionDiagonalLine.visible = false;
+            this.hideDistanceLabel( this.selectionVerticalLabel );
+            this.hideDistanceLabel( this.selectionDirectLabel );
         }
 
-        this.sensors.selectionGuide.visible = true;
+        this.selectionGuide.visible = true;
     }
 
     /**
@@ -337,9 +362,9 @@ export default class SensorsSelectionGuide {
      */
     syncDistanceLabels() {
         const labels = [
-            this.sensors.selectionPlanarLabel,
-            this.sensors.selectionVerticalLabel,
-            this.sensors.selectionDirectLabel,
+            this.selectionPlanarLabel,
+            this.selectionVerticalLabel,
+            this.selectionDirectLabel,
         ];
         for ( let i = 0; i < labels.length; i++ ) {
             const label = labels[ i ];
@@ -351,6 +376,46 @@ export default class SensorsSelectionGuide {
             }
             this.sensors.domMarkers.projectToMarkerLayer( label.chartPosition, label.element );
         }
+    }
+
+
+    dispose() {
+        if ( this.selectionGroundGeom ) {
+            this.selectionGroundGeom.dispose();
+        }
+        if ( this.selectionVerticalGeom ) {
+            this.selectionVerticalGeom.dispose();
+        }
+        if ( this.selectionDiagonalGeom ) {
+            this.selectionDiagonalGeom.dispose();
+        }
+        if ( this.selectionGroundLine && this.selectionGroundLine.material ) {
+            this.selectionGroundLine.material.dispose();
+        }
+        if ( this.selectionVerticalLine && this.selectionVerticalLine.material ) {
+            this.selectionVerticalLine.material.dispose();
+        }
+        if ( this.selectionDiagonalLine && this.selectionDiagonalLine.material ) {
+            this.selectionDiagonalLine.material.dispose();
+        }
+
+        const labels = [
+            this.selectionPlanarLabel,
+            this.selectionVerticalLabel,
+            this.selectionDirectLabel,
+        ];
+        for ( let i = 0; i < labels.length; i++ ) {
+            const label = labels[ i ];
+            if ( ! label || ! label.element ) {
+                continue;
+            }
+            if ( label.element.parentNode ) {
+                label.element.parentNode.removeChild( label.element );
+            }
+        }
+        this.selectionPlanarLabel = null;
+        this.selectionVerticalLabel = null;
+        this.selectionDirectLabel = null;
     }
 
 }

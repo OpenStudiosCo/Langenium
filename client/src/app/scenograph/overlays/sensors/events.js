@@ -69,7 +69,7 @@ export default class SensorsEvents {
         };
 
         this._onResize = () => {
-            sensors.chart.syncSize();
+            sensors.scene.syncSize();
         };
 
         this._onContactsClick = ( event ) => {
@@ -123,10 +123,10 @@ export default class SensorsEvents {
         if ( sensors.markerRoot ) {
             sensors.markerRoot.addEventListener( 'click', this._onMarkerClick );
         }
-        if ( sensors.canvas ) {
-            sensors.canvas.addEventListener( 'pointerdown', this._onPointerDown );
-            sensors.canvas.addEventListener( 'pointermove', this._onPointerMove );
-            sensors.canvas.addEventListener( 'pointerup', this._onPointerUp );
+        if ( sensors.scene.canvas ) {
+            sensors.scene.canvas.addEventListener( 'pointerdown', this._onPointerDown );
+            sensors.scene.canvas.addEventListener( 'pointermove', this._onPointerMove );
+            sensors.scene.canvas.addEventListener( 'pointerup', this._onPointerUp );
         }
         window.addEventListener( 'keydown', this._onKeyDown );
         window.addEventListener( 'resize', this._onResize );
@@ -153,10 +153,10 @@ export default class SensorsEvents {
         if ( sensors.markerRoot && this._onMarkerClick ) {
             sensors.markerRoot.removeEventListener( 'click', this._onMarkerClick );
         }
-        if ( sensors.canvas ) {
-            sensors.canvas.removeEventListener( 'pointerdown', this._onPointerDown );
-            sensors.canvas.removeEventListener( 'pointermove', this._onPointerMove );
-            sensors.canvas.removeEventListener( 'pointerup', this._onPointerUp );
+        if ( sensors.scene.canvas ) {
+            sensors.scene.canvas.removeEventListener( 'pointerdown', this._onPointerDown );
+            sensors.scene.canvas.removeEventListener( 'pointermove', this._onPointerMove );
+            sensors.scene.canvas.removeEventListener( 'pointerup', this._onPointerUp );
         }
     }
 

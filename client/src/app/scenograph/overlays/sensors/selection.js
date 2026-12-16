@@ -18,18 +18,18 @@ export default class SensorsSelection {
 
 
     pickAt( clientX, clientY ) {
-        if ( ! this.sensors.canvas ) {
+        if ( ! this.sensors.scene.canvas ) {
             return;
         }
 
-        const rect = this.sensors.canvas.getBoundingClientRect();
+        const rect = this.sensors.scene.canvas.getBoundingClientRect();
         if ( rect.width <= 0 || rect.height <= 0 ) {
             return;
         }
 
         this.sensors._pointer.x = ( ( clientX - rect.left ) / rect.width ) * 2 - 1;
         this.sensors._pointer.y = -( ( clientY - rect.top ) / rect.height ) * 2 + 1;
-        this.sensors._raycaster.setFromCamera( this.sensors._pointer, this.sensors.camera );
+        this.sensors._raycaster.setFromCamera( this.sensors._pointer, this.sensors.scene.camera );
 
         // Craft / type icons are DOM overlays; only structure ghosts are pickable here.
         const blipMeshes = [];
@@ -71,11 +71,7 @@ export default class SensorsSelection {
     clearSelection() {
         this.sensors.selectedUuid = null;
         this.sensors.selectedMesh = null;
-        if ( this.sensors.selectionGuide ) {
-            this.sensors.selectionGuide.visible = false;
-        }
-        this.sensors.rangeGuide.clearDistanceNubs();
-        this.sensors.rangeGuide.hideDistanceLabels();
+        this.sensors.rangeGuide.hideSelectionGuide();
         if ( this.sensors.panel ) {
             this.sensors.panel.hidden = true;
         }

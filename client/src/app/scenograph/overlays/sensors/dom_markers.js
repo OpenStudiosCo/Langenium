@@ -127,7 +127,7 @@ export default class SensorsDomMarkers {
 
         const width = this.sensors.canvasHost.clientWidth || 1;
         const height = this.sensors.canvasHost.clientHeight || 1;
-        this.sensors._projected.copy( chartPosition ).project( this.sensors.camera );
+        this.sensors._projected.copy( chartPosition ).project( this.sensors.scene.camera );
 
         // Behind the camera / outside the clip volume.
         if (

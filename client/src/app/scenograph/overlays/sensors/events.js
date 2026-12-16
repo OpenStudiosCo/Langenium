@@ -81,7 +81,7 @@ export default class SensorsEvents {
                 return;
             }
             event.preventDefault();
-            const blip = sensors.blips[ row.dataset.uuid ];
+            const blip = sensors.contactBlips.getBlip( row.dataset.uuid );
             if ( blip ) {
                 sensors.selection.selectBlip( blip );
             }
@@ -102,7 +102,7 @@ export default class SensorsEvents {
             }
             event.preventDefault();
             event.stopPropagation();
-            const blip = sensors.blips[ marker.dataset.uuid ];
+            const blip = sensors.contactBlips.getBlip( marker.dataset.uuid );
             if ( blip ) {
                 sensors.selection.selectBlip( blip );
             }

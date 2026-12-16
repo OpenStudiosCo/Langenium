@@ -22,6 +22,10 @@ export default class SensorsBlips {
     constructor( sensors ) {
         this.sensors = sensors;
 
+        // Chart anchors keyed by source mesh uuid; other subsystems read
+        // them through getBlip / forEachBlip.
+        this.blips = {};
+
         // Scratch objects reused while syncing blips.
         this._worldScaleVec = new THREE.Vector3();
         this._offset = new THREE.Vector3();
@@ -101,7 +105,7 @@ export default class SensorsBlips {
 
 
     ensureBlip( uuid, sourceMesh ) {
-        let blip = this.sensors.blips[ uuid ];
+        let blip = this.blips[ uuid ];
         if ( blip ) {
             return blip;
         }
@@ -138,7 +142,7 @@ export default class SensorsBlips {
         }
 
         this.sensors.scene.blipRoot.add( blip );
-        this.sensors.blips[ uuid ] = blip;
+        this.blips[ uuid ] = blip;
         return blip;
     }
 
@@ -159,14 +163,45 @@ export default class SensorsBlips {
 
 
     removeBlip( uuid ) {
-        const blip = this.sensors.blips[ uuid ];
+        const blip = this.blips[ uuid ];
         if ( ! blip ) {
             return;
         }
         this.sensors.domMarkers.removeDomMarker( uuid );
         this.sensors.scene.blipRoot.remove( blip );
         this.disposeObject3D( blip );
-        delete this.sensors.blips[ uuid ];
+        delete this.blips[ uuid ];
+    }
+
+    getBlip( uuid ) {
+        return this.blips[ uuid ];
+    }
+
+    /**
+     * Visit each blip; safe to remove blips from the callback.
+     */
+    forEachBlip( callback ) {
+        const uuids = Object.keys( this.blips );
+        for ( let i = 0; i < uuids.length; i++ ) {
+            const blip = this.blips[ uuids[ i ] ];
+            if ( blip ) {
+                callback( blip, uuids[ i ] );
+            }
+        }
+    }
+
+    removeAllBlips() {
+        this.forEachBlip( ( blip, uuid ) => this.removeBlip( uuid ) );
+    }
+
+    /**
+     * Drop cached ghost layout so WORLD_SCALE changes take effect immediately.
+     */
+    resetGhostLayout() {
+        this.forEachBlip( ( blip ) => {
+            delete blip.userData.sensorsGhostScale;
+            delete blip.userData.sensorsGhostTopOffset;
+        } );
     }
 
     /**
@@ -244,7 +279,7 @@ export default class SensorsBlips {
             // GRID_RADIUS stay outside the degree ring as an honest miniature.
 
             const object = mesh.userData && mesh.userData.object;
-            const selected = uuid === this.sensors.selectedUuid;
+            const selected = uuid === this.sensors.selection.selectedUuid;
             // Standing colour only — selection is shown via marker size / table state.
             const colour = this.sensors.format.blipColour( playerObject, object );
             const blip = this.ensureBlip( uuid, mesh );
@@ -295,19 +330,19 @@ export default class SensorsBlips {
             }
         }
 
-        const uuids = Object.keys( this.sensors.blips );
+        const uuids = Object.keys( this.blips );
         for ( let i = 0; i < uuids.length; i++ ) {
             const uuid = uuids[ i ];
             if ( ! seen[ uuid ] ) {
-                if ( this.sensors.selectedUuid === uuid ) {
+                if ( this.sensors.selection.selectedUuid === uuid ) {
                     this.sensors.selection.clearSelection();
                 }
                 this.removeBlip( uuid );
             }
         }
 
-        if ( this.sensors.selectedUuid && this.sensors.selectedMesh ) {
-            const selectedBlip = this.sensors.blips[ this.sensors.selectedUuid ];
+        if ( this.sensors.selection.selectedUuid && this.sensors.selection.selectedMesh ) {
+            const selectedBlip = this.blips[ this.sensors.selection.selectedUuid ];
             this.sensors.rangeGuide.syncSelectionGuide( selectedBlip );
         }
         else {

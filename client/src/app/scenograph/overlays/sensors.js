@@ -35,9 +35,6 @@ export default class Sensors {
             : null;
 
         this.open = false;
-        this.selectedUuid = null;
-        this.selectedMesh = null;
-        this.blips = {};
         // Scratch vectors shared by several subsystems; single-owner ones live
         // on the subsystem that uses them.
         this._lineStart = new THREE.Vector3();
@@ -80,13 +77,7 @@ export default class Sensors {
         // Compact by default on narrow / short viewports so the map stays readable.
         this.contactsTable.setContactsCollapsed( this.contactsTable.preferCollapsedContacts() );
         this.scene.syncSize();
-        // Drop cached ghost layout so WORLD_SCALE changes take effect immediately.
-        const blipUuids = Object.keys( this.blips );
-        for ( let i = 0; i < blipUuids.length; i++ ) {
-            const blipData = this.blips[ blipUuids[ i ] ].userData;
-            delete blipData.sensorsGhostScale;
-            delete blipData.sensorsGhostTopOffset;
-        }
+        this.contactBlips.resetGhostLayout();
         this.contactBlips.syncBlips();
         this.contactsTable.syncContactsTable();
         this.selection.restoreSelectionOnOpen();
@@ -108,7 +99,7 @@ export default class Sensors {
             this.container.hidden = true;
         }
         this.scene.setControlsEnabled( false );
-        // Keep selectedUuid / selectedMesh so reopen can restore the distance guide.
+        // The selection keeps its uuid / mesh so reopen can restore the distance guide.
 
         if (
             l.scenograph
@@ -125,10 +116,7 @@ export default class Sensors {
         this.close();
         this.events.unbind();
 
-        const uuids = Object.keys( this.blips );
-        for ( let i = 0; i < uuids.length; i++ ) {
-            this.contactBlips.removeBlip( uuids[ i ] );
-        }
+        this.contactBlips.removeAllBlips();
         this.domMarkers.clearDomMarkers();
 
         this.chart.dispose();

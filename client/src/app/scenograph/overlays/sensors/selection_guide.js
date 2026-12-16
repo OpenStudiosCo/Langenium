@@ -230,7 +230,7 @@ export default class SensorsSelectionGuide {
      */
     getSelectionWorldRanges() {
         const playerMesh = this.sensors.format.getPlayerMesh();
-        const mesh = this.sensors.selectedMesh;
+        const mesh = this.sensors.selection.selectedMesh;
         if ( ! playerMesh || ! mesh ) {
             return { planar: 0, vertical: 0, direct: 0 };
         }

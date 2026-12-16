@@ -20,6 +20,10 @@ export default class SensorsSelection {
     constructor( sensors ) {
         this.sensors = sensors;
 
+        // Kept across close so reopening can restore the distance guide.
+        this.selectedUuid = null;
+        this.selectedMesh = null;
+
         // Selection panel chrome.
         const container = sensors.container;
         this.panel = container
@@ -60,13 +64,11 @@ export default class SensorsSelection {
 
         // Craft / type icons are DOM overlays; only structure ghosts are pickable here.
         const blipMeshes = [];
-        const blipUuids = Object.keys( this.sensors.blips );
-        for ( let i = 0; i < blipUuids.length; i++ ) {
-            const entry = this.sensors.blips[ blipUuids[ i ] ];
+        this.sensors.contactBlips.forEachBlip( ( entry ) => {
             if ( entry.userData && entry.userData.isStructureGhost ) {
                 blipMeshes.push( entry );
             }
-        }
+        } );
         const hits = this._raycaster.intersectObjects( blipMeshes, true );
         if ( ! hits.length ) {
             this.clearSelection();
@@ -87,8 +89,8 @@ export default class SensorsSelection {
             return;
         }
 
-        this.sensors.selectedUuid = blip.userData.targetUuid;
-        this.sensors.selectedMesh = blip.userData.mesh;
+        this.selectedUuid = blip.userData.targetUuid;
+        this.selectedMesh = blip.userData.mesh;
         this.syncPanel();
         this.sensors.contactBlips.syncBlips();
         this.sensors.domMarkers.syncDomMarkers();
@@ -96,8 +98,8 @@ export default class SensorsSelection {
 
 
     clearSelection() {
-        this.sensors.selectedUuid = null;
-        this.sensors.selectedMesh = null;
+        this.selectedUuid = null;
+        this.selectedMesh = null;
         this.sensors.rangeGuide.hideSelectionGuide();
         if ( this.panel ) {
             this.panel.hidden = true;
@@ -128,18 +130,18 @@ export default class SensorsSelection {
             ? player.visualLockTarget
             : null;
 
-        if ( lockedMesh && this.sensors.blips[ lockedMesh.uuid ] ) {
-            this.selectBlip( this.sensors.blips[ lockedMesh.uuid ] );
+        if ( lockedMesh && this.sensors.contactBlips.getBlip( lockedMesh.uuid ) ) {
+            this.selectBlip( this.sensors.contactBlips.getBlip( lockedMesh.uuid ) );
             return;
         }
 
-        if ( this.sensors.selectedUuid && this.sensors.blips[ this.sensors.selectedUuid ] ) {
-            this.selectBlip( this.sensors.blips[ this.sensors.selectedUuid ] );
+        if ( this.selectedUuid && this.sensors.contactBlips.getBlip( this.selectedUuid ) ) {
+            this.selectBlip( this.sensors.contactBlips.getBlip( this.selectedUuid ) );
             return;
         }
 
         // Prior selection left the contact set; drop the stale panel state.
-        if ( this.sensors.selectedUuid && ! this.sensors.blips[ this.sensors.selectedUuid ] ) {
+        if ( this.selectedUuid && ! this.sensors.contactBlips.getBlip( this.selectedUuid ) ) {
             this.clearSelection();
         }
     }
@@ -149,15 +151,15 @@ export default class SensorsSelection {
      */
     isSelectedVisuallyLocked() {
         const player = l.scenograph.actors && l.scenograph.actors.player;
-        if ( ! player || ! player.visualLockTarget || ! this.sensors.selectedMesh ) {
+        if ( ! player || ! player.visualLockTarget || ! this.selectedMesh ) {
             return false;
         }
-        return player.visualLockTarget.uuid === this.sensors.selectedMesh.uuid;
+        return player.visualLockTarget.uuid === this.selectedMesh.uuid;
     }
 
 
     syncPanel() {
-        if ( ! this.panel || ! this.sensors.selectedMesh ) {
+        if ( ! this.panel || ! this.selectedMesh ) {
             return;
         }
 
@@ -165,13 +167,13 @@ export default class SensorsSelection {
         const playerObject = playerMesh
             && playerMesh.userData
             && playerMesh.userData.object;
-        const targetObject = this.sensors.selectedMesh.userData
-            && this.sensors.selectedMesh.userData.object;
+        const targetObject = this.selectedMesh.userData
+            && this.selectedMesh.userData.object;
         let distance = 0;
         if ( playerMesh ) {
-            this.sensors.selectedMesh.getWorldPosition( this.sensors._worldPos );
+            this.selectedMesh.getWorldPosition( this.sensors._worldPos );
             playerMesh.getWorldPosition( this.sensors._playerWorld );
-            if ( this.sensors.contactBlips.isWellMesh( this.sensors.selectedMesh ) ) {
+            if ( this.sensors.contactBlips.isWellMesh( this.selectedMesh ) ) {
                 this.sensors._lineStart.set(
                     this.sensors._worldPos.x,
                     this.sensors.format.getWaterSurfaceY(),
@@ -190,7 +192,7 @@ export default class SensorsSelection {
 
         this.panel.hidden = false;
         if ( this.nameElement ) {
-            this.nameElement.textContent = this.sensors.format.displayName( this.sensors.selectedMesh );
+            this.nameElement.textContent = this.sensors.format.displayName( this.selectedMesh );
         }
         if ( this.factionElement ) {
             this.factionElement.textContent = faction;
@@ -225,7 +227,7 @@ export default class SensorsSelection {
         if ( ! sensors || ! sensors.open ) {
             return;
         }
-        if ( ! sensors.selectedUuid || ! sensors.selectedMesh ) {
+        if ( ! sensors.selection.selectedUuid || ! sensors.selection.selectedMesh ) {
             return;
         }
 
@@ -234,7 +236,7 @@ export default class SensorsSelection {
 
 
     lockSelected() {
-        if ( ! this.sensors.selectedMesh ) {
+        if ( ! this.selectedMesh ) {
             return;
         }
 
@@ -256,7 +258,7 @@ export default class SensorsSelection {
             return;
         }
 
-        player.setVisualLock( this.sensors.selectedMesh );
+        player.setVisualLock( this.selectedMesh );
         this.sensors.close();
     }
 

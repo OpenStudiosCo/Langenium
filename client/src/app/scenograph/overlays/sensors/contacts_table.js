@@ -67,18 +67,16 @@ export default class SensorsContactsTable {
             && playerMesh.userData.object;
 
         const rows = [];
-        const uuids = Object.keys( this.sensors.blips );
-        for ( let i = 0; i < uuids.length; i++ ) {
-            const blip = this.sensors.blips[ uuids[ i ] ];
-            const mesh = blip && blip.userData && blip.userData.mesh;
+        this.sensors.contactBlips.forEachBlip( ( blip, uuid ) => {
+            const mesh = blip.userData && blip.userData.mesh;
             if ( ! mesh ) {
-                continue;
+                return;
             }
             const object = mesh.userData && mesh.userData.object;
             const colour = this.sensors.format.contactColour( playerObject, mesh );
             const faction = this.sensors.format.factionLabel( playerObject, object );
             rows.push( {
-                uuid: uuids[ i ],
+                uuid,
                 name: this.sensors.format.displayName( mesh ),
                 typeHtml: this.sensors.format.formatTypeCell( mesh, colour ),
                 distance: typeof blip.userData.worldDistance === 'number'
@@ -87,7 +85,7 @@ export default class SensorsContactsTable {
                 colour,
                 faction,
             } );
-        }
+        } );
 
         rows.sort( ( a, b ) => a.distance - b.distance );
 
@@ -109,7 +107,7 @@ export default class SensorsContactsTable {
                     + '" data-faction="'
                     + this.sensors.format.escapeHtml( row.faction.toLowerCase() )
                     + '" data-selected="'
-                    + ( row.uuid === this.sensors.selectedUuid ? 'true' : 'false' )
+                    + ( row.uuid === this.sensors.selection.selectedUuid ? 'true' : 'false' )
                     + '" style="--sensors-contact-colour:'
                     + colourCss
                     + '"><td>'
@@ -133,7 +131,7 @@ export default class SensorsContactsTable {
                 this.syncContactsTable();
                 return;
             }
-            tr.dataset.selected = rows[ i ].uuid === this.sensors.selectedUuid ? 'true' : 'false';
+            tr.dataset.selected = rows[ i ].uuid === this.sensors.selection.selectedUuid ? 'true' : 'false';
             tr.dataset.faction = rows[ i ].faction.toLowerCase();
             tr.style.setProperty(
                 '--sensors-contact-colour',

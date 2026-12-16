@@ -9,6 +9,7 @@
 import l from '@/helpers/l.js';
 import {
     STRUCTURE_CONTACT_CLASSES,
+    getPlayerMesh,
 } from '@/helpers/combat.js';
 
 export default class SensorsPoiMarkers {
@@ -20,7 +21,7 @@ export default class SensorsPoiMarkers {
     }
 
     getScannerTargets() {
-        const playerMesh = this.sensors.format.getPlayerMesh();
+        const playerMesh = getPlayerMesh();
         const scanners = playerMesh
             && playerMesh.userData
             && playerMesh.userData.actor
@@ -43,7 +44,7 @@ export default class SensorsPoiMarkers {
         const contacts = [];
         const seen = {};
         const targets = this.getScannerTargets();
-        const playerMesh = this.sensors.format.getPlayerMesh();
+        const playerMesh = getPlayerMesh();
         const playerUuid = playerMesh ? playerMesh.uuid : null;
 
         const addContact = ( mesh ) => {

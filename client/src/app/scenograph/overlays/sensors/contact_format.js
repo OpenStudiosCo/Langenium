@@ -1,19 +1,12 @@
 /***
  * @name            SensorsContactFormat
- * @description     Contact naming, faction, and distance formatting
+ * @description     Sensors contact type labels, standing colour and table cell markup
  * @namespace       l.scenograph.overlays.sensors.format
  * @memberof        l.scenograph.overlays.sensors
  * @global
  */
 
-import {
-    contactDisplayName,
-    factionColour,
-    factionRelativeTo,
-    formatCombatDistance,
-    getPlayerMesh,
-    getWaterSurfaceY,
-} from '@/helpers/combat.js';
+import { factionColour } from '@/helpers/combat.js';
 
 export default class SensorsContactFormat {
 
@@ -23,42 +16,12 @@ export default class SensorsContactFormat {
         this.sensors = sensors;
     }
 
-
-    getPlayerMesh() {
-        return getPlayerMesh();
-    }
-
-
-    getWaterSurfaceY() {
-        return getWaterSurfaceY();
-    }
-
-
-    factionLabel( playerObject, targetObject ) {
-        return factionRelativeTo( playerObject, targetObject );
-    }
-
-
-    blipColour( playerObject, targetObject ) {
-        return factionColour( playerObject, targetObject );
-    }
-
     /**
      * Standing colour for a contact mesh (shared by chart icons and the table).
      */
     contactColour( playerObject, mesh ) {
         const object = mesh && mesh.userData && mesh.userData.object;
-        return this.blipColour( playerObject, object );
-    }
-
-
-    formatDistance( meters ) {
-        return formatCombatDistance( meters );
-    }
-
-
-    displayName( mesh ) {
-        return contactDisplayName( mesh );
+        return factionColour( playerObject, object );
     }
 
     /**

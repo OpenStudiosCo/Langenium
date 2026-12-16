@@ -8,6 +8,10 @@
 
 import l from '@/helpers/l.js';
 import {
+    getPlayerMesh,
+    getWaterSurfaceY,
+} from '@/helpers/combat.js';
+import {
     GRID_RADIUS,
     WORLD_SCALE,
     COLOUR_GRID,
@@ -287,8 +291,8 @@ export default class SensorsChart {
         this.viewFrustumFarGeom.computeBoundingSphere();
 
         // Match player altitude on the chart.
-        const seaLevel = this.sensors.format.getWaterSurfaceY();
-        const playerMesh = this.sensors.format.getPlayerMesh();
+        const seaLevel = getWaterSurfaceY();
+        const playerMesh = getPlayerMesh();
         let frustumY = 0;
         if ( playerMesh ) {
             playerMesh.getWorldPosition( this.sensors._playerWorld );

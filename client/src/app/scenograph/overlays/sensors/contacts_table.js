@@ -7,6 +7,12 @@
  */
 
 import l from '@/helpers/l.js';
+import {
+    contactDisplayName,
+    factionRelativeTo,
+    formatCombatDistance,
+    getPlayerMesh,
+} from '@/helpers/combat.js';
 
 export default class SensorsContactsTable {
 
@@ -61,7 +67,7 @@ export default class SensorsContactsTable {
             return;
         }
 
-        const playerMesh = this.sensors.format.getPlayerMesh();
+        const playerMesh = getPlayerMesh();
         const playerObject = playerMesh
             && playerMesh.userData
             && playerMesh.userData.object;
@@ -74,10 +80,10 @@ export default class SensorsContactsTable {
             }
             const object = mesh.userData && mesh.userData.object;
             const colour = this.sensors.format.contactColour( playerObject, mesh );
-            const faction = this.sensors.format.factionLabel( playerObject, object );
+            const faction = factionRelativeTo( playerObject, object );
             rows.push( {
                 uuid,
-                name: this.sensors.format.displayName( mesh ),
+                name: contactDisplayName( mesh ),
                 typeHtml: this.sensors.format.formatTypeCell( mesh, colour ),
                 distance: typeof blip.userData.worldDistance === 'number'
                     ? blip.userData.worldDistance
@@ -115,7 +121,7 @@ export default class SensorsContactsTable {
                     + '</td><td class="sensors_contact_type">'
                     + row.typeHtml
                     + '</td><td data-sensors-contact-distance>'
-                    + this.sensors.format.escapeHtml( this.sensors.format.formatDistance( row.distance ) )
+                    + this.sensors.format.escapeHtml( formatCombatDistance( row.distance ) )
                     + '</td></tr>';
             }
             this.contactsBody.innerHTML = html;
@@ -139,7 +145,7 @@ export default class SensorsContactsTable {
             );
             const distanceCell = tr.querySelector( '[data-sensors-contact-distance]' );
             if ( distanceCell ) {
-                distanceCell.textContent = this.sensors.format.formatDistance( rows[ i ].distance );
+                distanceCell.textContent = formatCombatDistance( rows[ i ].distance );
             }
         }
     }

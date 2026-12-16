@@ -7,6 +7,14 @@
  */
 
 import l from '@/helpers/l.js';
+import {
+    contactDisplayName,
+    factionColour,
+    factionRelativeTo,
+    formatCombatDistance,
+    getPlayerMesh,
+    getWaterSurfaceY,
+} from '@/helpers/combat.js';
 
 /**
  * Vendor libs and base class.
@@ -163,7 +171,7 @@ export default class SensorsSelection {
             return;
         }
 
-        const playerMesh = this.sensors.format.getPlayerMesh();
+        const playerMesh = getPlayerMesh();
         const playerObject = playerMesh
             && playerMesh.userData
             && playerMesh.userData.object;
@@ -176,7 +184,7 @@ export default class SensorsSelection {
             if ( this.sensors.contactBlips.isWellMesh( this.selectedMesh ) ) {
                 this.sensors._lineStart.set(
                     this.sensors._worldPos.x,
-                    this.sensors.format.getWaterSurfaceY(),
+                    getWaterSurfaceY(),
                     this.sensors._worldPos.z
                 );
                 distance = this.sensors._lineStart.distanceTo( this.sensors._playerWorld );
@@ -186,20 +194,20 @@ export default class SensorsSelection {
             }
         }
 
-        const faction = this.sensors.format.factionLabel( playerObject, targetObject );
-        const colour = this.sensors.format.blipColour( playerObject, targetObject );
+        const faction = factionRelativeTo( playerObject, targetObject );
+        const colour = factionColour( playerObject, targetObject );
         const alreadyLocked = this.isSelectedVisuallyLocked();
 
         this.panel.hidden = false;
         if ( this.nameElement ) {
-            this.nameElement.textContent = this.sensors.format.displayName( this.selectedMesh );
+            this.nameElement.textContent = contactDisplayName( this.selectedMesh );
         }
         if ( this.factionElement ) {
             this.factionElement.textContent = faction;
             this.factionElement.style.color = this.sensors.domMarkers.colourCss( colour );
         }
         if ( this.distanceElement ) {
-            this.distanceElement.textContent = this.sensors.format.formatDistance( distance );
+            this.distanceElement.textContent = formatCombatDistance( distance );
         }
         if ( this.lockButton ) {
             this.lockButton.disabled = false;

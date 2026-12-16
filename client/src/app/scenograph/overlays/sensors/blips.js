@@ -8,6 +8,11 @@
 
 import l from '@/helpers/l.js';
 import {
+    factionColour,
+    getPlayerMesh,
+    getWaterSurfaceY,
+} from '@/helpers/combat.js';
+import {
     WORLD_SCALE,
     PLAYER_MARKER_ID,
     COLOUR_PLAYER,
@@ -49,7 +54,7 @@ export default class SensorsBlips {
      * World Y for a well's sensors ghost root so the shaft mouth sits on the water.
      */
     getWellDisplayRootY( mesh ) {
-        const waterY = this.sensors.format.getWaterSurfaceY();
+        const waterY = getWaterSurfaceY();
         mesh.getWorldPosition( this.sensors._worldPos );
         if ( typeof mesh.userData.sensorsWellTopOffset !== 'number' ) {
             mesh.updateWorldMatrix( true, true );
@@ -222,7 +227,7 @@ export default class SensorsBlips {
 
 
     syncBlips() {
-        const playerMesh = this.sensors.format.getPlayerMesh();
+        const playerMesh = getPlayerMesh();
         if ( ! playerMesh ) {
             return;
         }
@@ -230,7 +235,7 @@ export default class SensorsBlips {
         const playerObject = playerMesh.userData && playerMesh.userData.object;
         const contacts = this.sensors.poiMarkers.getSensorContacts();
         const seen = {};
-        const seaLevel = this.sensors.format.getWaterSurfaceY();
+        const seaLevel = getWaterSurfaceY();
 
         playerMesh.getWorldPosition( this.sensors._playerWorld );
         // Player rides above the chart plane by true altitude (sea-relative).
@@ -281,7 +286,7 @@ export default class SensorsBlips {
             const object = mesh.userData && mesh.userData.object;
             const selected = uuid === this.sensors.selection.selectedUuid;
             // Standing colour only — selection is shown via marker size / table state.
-            const colour = this.sensors.format.blipColour( playerObject, object );
+            const colour = factionColour( playerObject, object );
             const blip = this.ensureBlip( uuid, mesh );
             blip.userData.mesh = mesh;
             blip.visible = true;

@@ -7,6 +7,11 @@
  */
 
 import {
+    formatCombatDistance,
+    getPlayerMesh,
+    getWaterSurfaceY,
+} from '@/helpers/combat.js';
+import {
     DISTANCE_NUB_METRES,
     COLOUR_SELECTED,
 } from '@/scenograph/overlays/sensors/constants.js';
@@ -229,7 +234,7 @@ export default class SensorsSelectionGuide {
      * World-space planar / vertical / direct ranges for the selected contact.
      */
     getSelectionWorldRanges() {
-        const playerMesh = this.sensors.format.getPlayerMesh();
+        const playerMesh = getPlayerMesh();
         const mesh = this.sensors.selection.selectedMesh;
         if ( ! playerMesh || ! mesh ) {
             return { planar: 0, vertical: 0, direct: 0 };
@@ -238,7 +243,7 @@ export default class SensorsSelectionGuide {
         mesh.getWorldPosition( this.sensors._worldPos );
         playerMesh.getWorldPosition( this.sensors._playerWorld );
         const displayY = this.sensors.contactBlips.isWellMesh( mesh )
-            ? this.sensors.format.getWaterSurfaceY()
+            ? getWaterSurfaceY()
             : this.sensors._worldPos.y;
         const dx = this.sensors._worldPos.x - this.sensors._playerWorld.x;
         const dy = displayY - this.sensors._playerWorld.y;
@@ -298,7 +303,7 @@ export default class SensorsSelectionGuide {
         this.selectionPlanarLabel.chartPosition.copy( this._labelMid );
         this.setDistanceLabelText(
             this.selectionPlanarLabel,
-            this.sensors.format.formatDistance( ranges.planar )
+            formatCombatDistance( ranges.planar )
         );
 
         // 2. Vertical stem + 3. direct diagonal when the contact is off that plane.
@@ -324,7 +329,7 @@ export default class SensorsSelectionGuide {
             this.selectionVerticalLabel.chartPosition.copy( this._labelMid );
             this.setDistanceLabelText(
                 this.selectionVerticalLabel,
-                this.sensors.format.formatDistance( ranges.vertical )
+                formatCombatDistance( ranges.vertical )
             );
 
             this.sensors._lineStart.set( 0, playerY, 0 );
@@ -350,7 +355,7 @@ export default class SensorsSelectionGuide {
             this.selectionDirectLabel.chartPosition.copy( this._labelMid );
             this.setDistanceLabelText(
                 this.selectionDirectLabel,
-                this.sensors.format.formatDistance( ranges.direct )
+                formatCombatDistance( ranges.direct )
             );
         }
         else {

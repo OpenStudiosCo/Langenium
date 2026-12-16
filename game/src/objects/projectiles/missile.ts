@@ -45,7 +45,7 @@ export type MissileConfig = {
  * Speeds map from the legacy per-frame values (~1–5 u/frame at 60 FPS).
  */
 export const DEFAULT_MISSILE_CONFIG: MissileConfig = {
-    damagePoints: 20,
+    damagePoints: 10,
     hitRadius: 5,
     lifetimeMs: 10000,
     minSpeed: 60,

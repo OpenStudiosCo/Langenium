@@ -120,6 +120,33 @@ export default class SensorsScene {
     }
 
 
+    /**
+     * Dispose the geometry, materials and material maps of a subtree whose
+     * resources were created by its owner (never shared with world meshes).
+     */
+    disposeOwned( root ) {
+        if ( ! root ) {
+            return;
+        }
+
+        root.traverse( ( child ) => {
+            if ( child.geometry ) {
+                child.geometry.dispose();
+            }
+            if ( ! child.material ) {
+                return;
+            }
+            const materials = Array.isArray( child.material ) ? child.material : [ child.material ];
+            for ( let i = 0; i < materials.length; i++ ) {
+                if ( materials[ i ].map ) {
+                    materials[ i ].map.dispose();
+                }
+                materials[ i ].dispose();
+            }
+        } );
+    }
+
+
     dispose() {
         if ( this.controls ) {
             this.controls.dispose();
@@ -128,6 +155,9 @@ export default class SensorsScene {
 
         if ( this.renderer ) {
             this.renderer.dispose();
+            // dispose() alone leaves the WebGL context alive until GC; browsers cap
+            // live contexts and will force-lose the game and logo contexts instead.
+            this.renderer.forceContextLoss();
             this.renderer = null;
         }
 

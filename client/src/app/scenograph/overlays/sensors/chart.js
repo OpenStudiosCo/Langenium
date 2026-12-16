@@ -26,6 +26,7 @@ import * as THREE from 'three';
 export default class SensorsChart {
 
     sensors;
+    grid;
     playerBlip;
     viewFrustum;
     viewFrustumGeom;
@@ -41,7 +42,8 @@ export default class SensorsChart {
      * Add the chart content to the sensors scene.
      */
     build( root ) {
-        root.add( this.buildGrid() );
+        this.grid = this.buildGrid();
+        root.add( this.grid );
         root.add( this.buildPlayerBlip() );
         root.add( this.buildViewFrustum() );
     }
@@ -327,18 +329,10 @@ export default class SensorsChart {
 
 
     dispose() {
-        if ( this.viewFrustumGeom ) {
-            this.viewFrustumGeom.dispose();
-        }
-        if ( this.viewFrustumFarGeom ) {
-            this.viewFrustumFarGeom.dispose();
-        }
-        if ( this.viewFrustumLines && this.viewFrustumLines.material ) {
-            this.viewFrustumLines.material.dispose();
-        }
-        if ( this.viewFrustumFarFill && this.viewFrustumFarFill.material ) {
-            this.viewFrustumFarFill.material.dispose();
-        }
+        this.sensors.scene.disposeOwned( this.grid );
+        this.sensors.scene.disposeOwned( this.viewFrustum );
+        this.grid = null;
+        this.viewFrustum = null;
         this.playerBlip = null;
     }
 

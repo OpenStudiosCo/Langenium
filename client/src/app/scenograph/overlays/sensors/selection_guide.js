@@ -391,24 +391,9 @@ export default class SensorsSelectionGuide {
 
 
     dispose() {
-        if ( this.selectionGroundGeom ) {
-            this.selectionGroundGeom.dispose();
-        }
-        if ( this.selectionVerticalGeom ) {
-            this.selectionVerticalGeom.dispose();
-        }
-        if ( this.selectionDiagonalGeom ) {
-            this.selectionDiagonalGeom.dispose();
-        }
-        if ( this.selectionGroundLine && this.selectionGroundLine.material ) {
-            this.selectionGroundLine.material.dispose();
-        }
-        if ( this.selectionVerticalLine && this.selectionVerticalLine.material ) {
-            this.selectionVerticalLine.material.dispose();
-        }
-        if ( this.selectionDiagonalLine && this.selectionDiagonalLine.material ) {
-            this.selectionDiagonalLine.material.dispose();
-        }
+        // Lines, nub pool and their shared materials all live under the guide group.
+        this.sensors.scene.disposeOwned( this.group );
+        this._nubPool = [];
 
         const labels = [
             this.selectionPlanarLabel,

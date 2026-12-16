@@ -286,7 +286,7 @@ export default class SensorsChart {
         fp.needsUpdate = true;
         this.viewFrustumFarGeom.computeBoundingSphere();
 
-        // Match player altitude on the chart (ignore the icon lift above the mark).
+        // Match player altitude on the chart.
         const seaLevel = this.sensors.format.getWaterSurfaceY();
         const playerMesh = this.sensors.format.getPlayerMesh();
         let frustumY = 0;

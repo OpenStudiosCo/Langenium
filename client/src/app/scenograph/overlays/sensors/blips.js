@@ -274,8 +274,8 @@ export default class SensorsBlips {
                 markerY = Math.max( this.sensors._offset.y, topY ) + 0.8;
             }
             else {
+                // Craft have no 3D mesh; the marker sits on the contact itself.
                 blip.position.copy( this.sensors._offset );
-                markerY = this.sensors._offset.y + 0.8;
             }
 
             const marker = this.sensors.domMarkers.ensureDomMarker(

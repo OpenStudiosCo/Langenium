@@ -188,35 +188,77 @@
             margin-left: -18px;
             margin-top: -18px;
             pointer-events: none;
-            border: 1px solid rgba(143, 162, 255, 0.9);
-            box-shadow: 0 0 10px rgba(80, 100, 220, 0.4);
-            transform: rotate(45deg);
 
             &[hidden] {
                 display: none !important;
             }
 
-            &::before,
-            &::after {
-                content: '';
+            .reticle {
                 position: absolute;
-                background: rgba(184, 196, 255, 0.95);
+                inset: 0;
+                border: 1px solid rgba(143, 162, 255, 0.9);
+                box-shadow: 0 0 10px rgba(80, 100, 220, 0.4);
+                transform: rotate(45deg);
+
+                &::before,
+                &::after {
+                    content: '';
+                    position: absolute;
+                    background: rgba(184, 196, 255, 0.95);
+                }
+
+                &::before {
+                    left: 50%;
+                    top: 2px;
+                    bottom: 2px;
+                    width: 1px;
+                    transform: translateX(-50%);
+                }
+
+                &::after {
+                    top: 50%;
+                    left: 2px;
+                    right: 2px;
+                    height: 1px;
+                    transform: translateY(-50%);
+                }
             }
 
-            &::before {
+            // Distance and above/below chevron, centred under the reticle.
+            // The rotated diamond overhangs its box by ~8px, so clear that.
+            .readout {
+                position: absolute;
+                top: 100%;
                 left: 50%;
-                top: 2px;
-                bottom: 2px;
-                width: 1px;
+                margin-top: 10px;
                 transform: translateX(-50%);
+                display: flex;
+                align-items: center;
+                gap: 0.25rem;
+                white-space: nowrap;
+                color: rgba(184, 196, 255, 0.95);
+                font-size: 0.62rem;
+                letter-spacing: 0.06em;
+                line-height: 1;
+                text-shadow: 0 0 4px rgba(0, 0, 0, 0.85);
             }
 
-            &::after {
-                top: 50%;
-                left: 2px;
-                right: 2px;
-                height: 1px;
-                transform: translateY(-50%);
+            .chevron {
+                display: none;
+                width: 0;
+                height: 0;
+                border-left: 4px solid transparent;
+                border-right: 4px solid transparent;
+            }
+
+            &.above .chevron {
+                display: block;
+                border-bottom: 5px solid rgba(184, 196, 255, 0.95);
+            }
+
+            &.below .chevron {
+                display: block;
+                border-top: 5px solid rgba(184, 196, 255, 0.95);
             }
         }
 

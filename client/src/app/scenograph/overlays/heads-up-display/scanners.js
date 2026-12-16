@@ -11,7 +11,11 @@
  * Internal libs and helpers.
  */
 import l from '@/helpers/l.js';
-import { getWaterSurfaceY } from '@/helpers/combat.js';
+import {
+    formatCombatDistance,
+    getPlayerMesh,
+    getWaterSurfaceY,
+} from '@/helpers/combat.js';
 
 /**
  * Vendor libs and base class.
@@ -33,6 +37,14 @@ export default class Scanners {
         this.trackedObjects = {};
         this.frustum = new THREE.Frustum();
         this._frustumMatrix = new THREE.Matrix4();
+
+        // Visual lock reticle and its distance / above-below readout.
+        this.visualLockMarker = hud.container.querySelector( '#hud-visual-lock-marker' );
+        this.visualLockDistance = this.visualLockMarker
+            ? this.visualLockMarker.querySelector( '.distance' )
+            : null;
+        this.visualLockDistanceText = '';
+        this.visualLockAltitude = '';
     }
 
     /**
@@ -199,7 +211,7 @@ export default class Scanners {
      * Screen-space reticle for camera visual lock (distinct from weapons-target brackets).
      */
     syncVisualLockMarker( frustum ) {
-        const marker = document.querySelector( '#game_overlay #hud #hud-visual-lock-marker' );
+        const marker = this.visualLockMarker;
         if ( ! marker ) {
             return;
         }
@@ -226,6 +238,44 @@ export default class Scanners {
         marker.hidden = false;
         marker.style.left = `${x}px`;
         marker.style.top = `${y}px`;
+
+        scanners.syncVisualLockReadout( mesh );
+    }
+
+    /**
+     * Distance to the visually locked target, with a chevron when it is
+     * clearly above or below the player (same threshold as the minimap hint).
+     * DOM is only written when the value changes.
+     */
+    syncVisualLockReadout( mesh ) {
+        const playerMesh = getPlayerMesh();
+        if ( ! playerMesh || ! this.visualLockDistance ) {
+            return;
+        }
+
+        const distanceText = formatCombatDistance(
+            mesh.position.distanceTo( playerMesh.position )
+        );
+        if ( distanceText !== this.visualLockDistanceText ) {
+            this.visualLockDistanceText = distanceText;
+            this.visualLockDistance.textContent = distanceText;
+        }
+
+        const map = l.scenograph.overlays.map;
+        const threshold = map ? map.altitudeHintThreshold() : 40;
+        const deltaY = mesh.position.y - playerMesh.position.y;
+        let altitude = '';
+        if ( deltaY > threshold ) {
+            altitude = 'above';
+        }
+        else if ( deltaY < -threshold ) {
+            altitude = 'below';
+        }
+        if ( altitude !== this.visualLockAltitude ) {
+            this.visualLockAltitude = altitude;
+            this.visualLockMarker.classList.toggle( 'above', altitude === 'above' );
+            this.visualLockMarker.classList.toggle( 'below', altitude === 'below' );
+        }
     }
 
     /**

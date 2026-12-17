@@ -6,6 +6,10 @@
  * @global
  */
 
+import l from '@/helpers/l.js';
+
+const SENSORS_KEY = 'm';
+
 export default class SensorsEvents {
 
     sensors;
@@ -15,6 +19,44 @@ export default class SensorsEvents {
         this._pointerDownX = 0;
         this._pointerDownY = 0;
         this._pointerMoved = false;
+    }
+
+    /**
+     * [M] toggles the sensors screen wherever the map's Sensors button is
+     * usable, and always closes it while open.
+     */
+    isSensorsKey( event ) {
+        if (
+            event.repeat
+            || event.ctrlKey
+            || event.metaKey
+            || event.altKey
+            || event.key.toLowerCase() !== SENSORS_KEY
+        ) {
+            return false;
+        }
+
+        const target = event.target;
+        if ( target && target.closest && target.closest( 'input, textarea, select, [contenteditable]' ) ) {
+            return false;
+        }
+
+        return this.sensors.open || this.canOpenSensors();
+    }
+
+    canOpenSensors() {
+        const map = l.scenograph.overlays && l.scenograph.overlays.map;
+        const button = map && map.sensorsButton;
+        // Rendered only while the map is in play (not on the title screen etc.).
+        if ( ! button || ! button.offsetParent ) {
+            return false;
+        }
+
+        if ( l.ui && l.ui.inventory && l.ui.inventory.blocksInput() ) {
+            return false;
+        }
+
+        return ! ( l.ui && l.ui.dialog && l.ui.dialog.isShowing() );
     }
 
     bind() {
@@ -59,6 +101,17 @@ export default class SensorsEvents {
         };
 
         this._onKeyDown = ( event ) => {
+            if ( this.isSensorsKey( event ) ) {
+                event.preventDefault();
+                if ( sensors.open ) {
+                    sensors.close();
+                }
+                else {
+                    sensors.openOverlay();
+                }
+                return;
+            }
+
             if ( ! sensors.open ) {
                 return;
             }

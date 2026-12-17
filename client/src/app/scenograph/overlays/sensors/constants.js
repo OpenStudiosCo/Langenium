@@ -24,5 +24,5 @@ export const COLOUR_SCANNER_RANGE = 0x2f5bff;
 export const SCANNER_RANGE_OPACITY = 0.4;
 export const COLOUR_LON = 0xff3653;
 export const COLOUR_LAT = 0x2c8fff;
-export const VIEW_FRUSTUM_NEAR = 2.2;
-export const VIEW_FRUSTUM_FAR = 28;
+export const VIEW_FRUSTUM_NEAR = 0.55;
+export const VIEW_FRUSTUM_FAR = 7;

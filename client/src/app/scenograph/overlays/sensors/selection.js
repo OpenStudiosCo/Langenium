@@ -70,10 +70,11 @@ export default class SensorsSelection {
         this._pointer.y = -( ( clientY - rect.top ) / rect.height ) * 2 + 1;
         this._raycaster.setFromCamera( this._pointer, this.sensors.scene.camera );
 
-        // Craft / type icons are DOM overlays; only structure ghosts are pickable here.
+        // Craft / type icons are DOM overlays; only structure ghosts are pickable here,
+        // and only those shown (the raycaster does not skip hidden objects itself).
         const blipMeshes = [];
         this.sensors.contactBlips.forEachBlip( ( entry ) => {
-            if ( entry.userData && entry.userData.isStructureGhost ) {
+            if ( entry.visible && entry.userData && entry.userData.isStructureGhost ) {
                 blipMeshes.push( entry );
             }
         } );

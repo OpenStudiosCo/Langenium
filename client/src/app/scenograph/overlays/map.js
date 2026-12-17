@@ -57,8 +57,9 @@ export default class Map {
         this.sensorsButton.type = 'button';
         this.sensorsButton.className = 'map_sensors_open window_action';
         this.sensorsButton.dataset.action = 'open-sensors';
-        this.sensorsButton.setAttribute( 'aria-label', 'Open sensors' );
-        this.sensorsButton.textContent = 'Sensors';
+        this.sensorsButton.setAttribute( 'aria-label', 'Open sensors (M)' );
+        this.sensorsButton.setAttribute( 'aria-keyshortcuts', 'M' );
+        this.sensorsButton.textContent = 'Sensors (M)';
         this.sensorsButton.addEventListener( 'click', ( event ) => {
             event.preventDefault();
             event.stopPropagation();

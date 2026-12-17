@@ -80,13 +80,16 @@ export default class Overlays {
         this.ensureAxisOrbit( true );
 
         // Modal 3D sensors overlay (opened from the minimap).
-        // Order: scene (size/orbit) → chart frustum → blips → markers → present.
+        // Order: scene (size/orbit) → chart frustum → scanner pulse → blips → markers → present.
         l.scenograph.overlays.sensors = new Sensors();
         l.current_scene.animation_queue.push(
             l.scenograph.overlays.sensors.scene.animate
         );
         l.current_scene.animation_queue.push(
             l.scenograph.overlays.sensors.chart.animate
+        );
+        l.current_scene.animation_queue.push(
+            l.scenograph.overlays.sensors.scannerPulse.animate
         );
         l.current_scene.animation_queue.push(
             l.scenograph.overlays.sensors.contactBlips.animate
@@ -155,6 +158,7 @@ export default class Overlays {
         if ( this.sensors ) {
             drop.add( this.sensors.scene.animate );
             drop.add( this.sensors.chart.animate );
+            drop.add( this.sensors.scannerPulse.animate );
             drop.add( this.sensors.contactBlips.animate );
             drop.add( this.sensors.domMarkers.animate );
             drop.add( this.sensors.animate );

@@ -13,6 +13,7 @@ import SensorsSelectionGuide from '@/scenograph/overlays/sensors/selection_guide
 import SensorsDomMarkers from '@/scenograph/overlays/sensors/dom_markers.js';
 import SensorsContactFormat from '@/scenograph/overlays/sensors/contact_format.js';
 import SensorsContactBlips from '@/scenograph/overlays/sensors/contact_blips.js';
+import SensorsScannerPulse from '@/scenograph/overlays/sensors/scanner_pulse.js';
 import SensorsSelection from '@/scenograph/overlays/sensors/selection.js';
 import SensorsContactsTable from '@/scenograph/overlays/sensors/contacts_table.js';
 import SensorsEvents from '@/scenograph/overlays/sensors/events.js';
@@ -46,6 +47,8 @@ export default class Sensors {
         this.selectionGuide = new SensorsSelectionGuide( this );
         this.domMarkers = new SensorsDomMarkers( this );
         this.contactSource = new SensorsContactSource( this );
+        // Before the blips: ghost materials share the pulse's uniforms.
+        this.scannerPulse = new SensorsScannerPulse( this );
         this.contactBlips = new SensorsContactBlips( this );
         this.selection = new SensorsSelection( this );
         this.contactsTable = new SensorsContactsTable( this );
@@ -54,6 +57,7 @@ export default class Sensors {
         this.scene = new SensorsScene( this );
         this.chart.build( this.scene.root );
         this.selectionGuide.build( this.scene.root );
+        this.scannerPulse.build( this.scene.root );
 
         this.events.bind();
         this.close();
@@ -71,6 +75,11 @@ export default class Sensors {
             return;
         }
 
+        // Reopened mid close-fade: land the old close before starting afresh.
+        if ( this.scene.isClosing() ) {
+            this.finishClose();
+        }
+
         this.open = true;
         this.container.hidden = false;
         this.scene.setControlsEnabled( true );
@@ -78,7 +87,14 @@ export default class Sensors {
         this.contactsTable.setContactsCollapsed( this.contactsTable.preferCollapsedContacts() );
         this.scene.syncSize();
         this.contactBlips.resetGhostLayout();
+        // Each opening sends a fresh pulse out from the ship.
+        this.scannerPulse.restart();
         this.contactBlips.syncBlips();
+        // After blips so the player's chart position is current for the camera start pose.
+        this.scene.alignRestPose();
+        if ( ! this.scene.beginTransition( false ) ) {
+            this.scene.resetCamera();
+        }
         this.contactsTable.syncContactsTable();
         this.selection.restoreSelectionOnOpen();
         this.scene.updateControls();
@@ -93,11 +109,30 @@ export default class Sensors {
     }
 
 
+    /**
+     * Pull the camera back to the flight view while fading out, then hide
+     * (see finishClose). Hides at once when there is no flight view to blend to.
+     */
     close() {
+        if ( this.scene.isClosing() ) {
+            return;
+        }
+
+        if ( this.open && this.scene.beginTransition( true ) ) {
+            return;
+        }
+
+        this.finishClose();
+    }
+
+
+    finishClose() {
         this.open = false;
         if ( this.container ) {
             this.container.hidden = true;
         }
+        this.scene.cancelTransition();
+        this.scene.resetCamera();
         this.scene.setControlsEnabled( false );
         // The selection keeps its uuid / mesh so reopen can restore the distance guide.
 
@@ -113,7 +148,7 @@ export default class Sensors {
 
 
     dispose() {
-        this.close();
+        this.finishClose();
         this.events.unbind();
 
         this.contactBlips.removeAllBlips();
@@ -121,6 +156,7 @@ export default class Sensors {
 
         this.chart.dispose();
         this.selectionGuide.dispose();
+        this.scannerPulse.dispose();
         this.scene.dispose();
     }
 

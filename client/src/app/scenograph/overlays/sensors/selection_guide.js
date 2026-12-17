@@ -297,7 +297,7 @@ export default class SensorsSelectionGuide {
 
         this._labelMid.set(
             targetPos.x * 0.5,
-            playerY + 0.8,
+            playerY,
             targetPos.z * 0.5
         );
         this.selectionPlanarLabel.chartPosition.copy( this._labelMid );
@@ -350,8 +350,6 @@ export default class SensorsSelectionGuide {
                 ( playerY + targetPos.y ) * 0.5,
                 targetPos.z * 0.5
             );
-            // Nudge the direct label off the diagonal slightly so it stays readable.
-            this._labelMid.y += 1.2;
             this.selectionDirectLabel.chartPosition.copy( this._labelMid );
             this.setDistanceLabelText(
                 this.selectionDirectLabel,

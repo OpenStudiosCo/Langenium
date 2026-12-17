@@ -30,7 +30,7 @@ export default class Scanners extends BaseSystem {
         this.timeout = 500;
 
         const vision = new YUKA.Vision( this.entity );
-        vision.range = 1500;
+        vision.range = 3000;
         vision.fieldOfView = Math.PI / 2; // 90 degrees
         this.entity.vision = vision;
     }

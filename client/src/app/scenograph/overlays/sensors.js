@@ -79,6 +79,8 @@ export default class Sensors {
         this.scene.syncSize();
         this.contactBlips.resetGhostLayout();
         this.contactBlips.syncBlips();
+        // After blips so the player's chart position is current for the camera start pose.
+        this.scene.beginOpenTransition();
         this.contactsTable.syncContactsTable();
         this.selection.restoreSelectionOnOpen();
         this.scene.updateControls();
@@ -98,6 +100,7 @@ export default class Sensors {
         if ( this.container ) {
             this.container.hidden = true;
         }
+        this.scene.endOpenTransition();
         this.scene.setControlsEnabled( false );
         // The selection keeps its uuid / mesh so reopen can restore the distance guide.
 

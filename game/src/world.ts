@@ -1,7 +1,7 @@
 /**
  * Game World class
  *
- * Loads and runs simulations of game scenes
+ * Loads game scenes and exposes update() for the host to tick.
  *
  */
 // @todo: allow dynamic loading of other scenes.
@@ -10,9 +10,14 @@ import Overworld from "./scenes/overworld.yml";
 import ActorPlayer from './actors/player2';
 
 import ObjectHangar from './objects/structures/hangar';
+import ObjectPlatform from './objects/structures/platform';
+import ObjectRefinery from './objects/structures/refinery';
+import ObjectExtractor from './objects/structures/extractor';
 import ObjectPerson from './objects/person';
 
 import CrystalField from './systems/crystalField';
+import Flight from './systems/flight';
+import Missiles from './systems/weapons/missiles';
 
 interface WorldConfig {
     actors: Record<string, any>;
@@ -36,8 +41,15 @@ export default class World {
      */
     public crystalField: CrystalField;
 
-    private accumulator = 0;
-    private running = false;
+    /**
+     * Aircraft flight — craft registry, collisions; advances from World.update.
+     */
+    public flight: Flight;
+
+    /**
+     * Live missile registry — advances from World.update.
+     */
+    public missiles: Missiles;
 
     constructor( sceneName: string ) {
         if ( sceneName === 'Overworld' ) {
@@ -48,7 +60,8 @@ export default class World {
     /**
      * Initialise game world instance.
      *
-     * Parses config and builds a self updating virtual world simulation.
+     * Parses config and builds the simulation. The host (client or server)
+     * is responsible for calling update() on its own clock.
      *
      * @todo:
      * - load abstract scene definition file overworld.yml and parse it
@@ -65,14 +78,10 @@ export default class World {
         };
 
         this.crystalField = new CrystalField();
-
-        this.lastUpdateTime = performance.now();
-        this.fixedDelta = 16; // ~60 FPS for logic
-
+        this.flight = new Flight();
+        this.missiles = new Missiles();
 
         this.load();
-        this.start();
-
     }
 
     load() {
@@ -141,6 +150,15 @@ export default class World {
         }
         else if (config.model == 'hangar') {
             return new ObjectHangar(config);
+        }
+        else if (config.model == 'platform') {
+            return new ObjectPlatform(config);
+        }
+        else if (config.model == 'refinery') {
+            return new ObjectRefinery(config);
+        }
+        else if (config.model == 'extractor') {
+            return new ObjectExtractor(config);
         }
         else {
             return false;
@@ -226,42 +244,23 @@ export default class World {
         return hangarInstance && hangarInstance.config ? hangarInstance.config : null;
     }
 
-    start() {
-        this.running = true;
-        this.lastUpdateTime = performance.now();
+    /**
+     * Simulation tick — flight, missiles, hangar/person.
+     * Hosts call this on their own clock (client frame loop or server tick).
+     *
+     * @param deltaSeconds Seconds since the previous tick.
+     */
+    update( deltaSeconds: number = 1 / 60 ) {
+        const dtSec = ( deltaSeconds > 0 ) ? deltaSeconds : 1 / 60;
+        // Person / hangar path historically receives milliseconds.
+        const dtMs = dtSec * 1000;
 
-        const loop = () => {
-            if (!this.running) return;
-
-            const now = performance.now();
-            const frameTime = now - this.lastUpdateTime;
-            this.lastUpdateTime = now;
-
-            // Prevent spiral of death
-            this.accumulator += Math.min(frameTime, 250);
-
-            while (this.accumulator >= this.fixedDelta) {
-                this.update();
-                this.accumulator -= this.fixedDelta;
+        for ( const actorInstance of this.instance.actors.values() ) {
+            if ( actorInstance.actor ) {
+                actorInstance.actor.update( dtMs );
             }
-
-            setTimeout(loop, 0);
-        };
-
-        loop();
-    }
-
-    stop() {
-        this.running = false;
-    }
-
-    update() {
-        for (const actorInstance of this.instance.actors.values()) {
-            if (actorInstance.actor) {
-                actorInstance.actor.update(this.fixedDelta);
-            }
-            if (actorInstance.object) {
-                actorInstance.object.update(this.fixedDelta);
+            if ( actorInstance.object ) {
+                actorInstance.object.update( dtMs );
                 const controls = actorInstance.actor.controls;
                 if (
                     controls.forward
@@ -269,9 +268,18 @@ export default class World {
                     || controls.strafeLeft
                     || controls.strafeRight
                 ) {
-                    this.checkHangarCollisions(actorInstance);
+                    this.checkHangarCollisions( actorInstance );
                 }
             }
+        }
+
+        const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+
+        if ( this.flight && typeof this.flight.update === 'function' ) {
+            this.flight.update( dtSec );
+        }
+        if ( this.missiles && typeof this.missiles.update === 'function' ) {
+            this.missiles.update( dtSec, now );
         }
     }
 

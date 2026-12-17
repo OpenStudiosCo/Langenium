@@ -259,6 +259,10 @@ export default class Saves {
             if ( payload.aircraft.inventory ) {
                 this.applyInventory( aircraft.inventory, payload.aircraft.inventory );
             }
+            if ( typeof aircraft.clearPresentationPose === 'function' ) {
+                aircraft.clearPresentationPose();
+            }
+            aircraft.worldFlightActive = false;
             player.vehicle.updateMesh();
         }
     }

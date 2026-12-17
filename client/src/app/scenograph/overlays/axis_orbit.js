@@ -29,6 +29,7 @@ export default class AxisOrbit {
         this.container = document.querySelector( '#game_overlay #axis_orbit' );
         this.canvasHost = this.container.querySelector( '[data-axis-orbit-canvas]' );
         this.resetButton = this.container.querySelector( '[data-action="reset-orbit"]' );
+        this.releaseButton = this.container.querySelector( '[data-action="release-visual-lock"]' );
 
         this.dragging = false;
         this.controls = null;
@@ -220,6 +221,7 @@ export default class AxisOrbit {
             this.syncZoomLimits();
             this.syncControlsTarget();
             this.rememberPivot();
+            this.syncResetButton();
         };
 
         this._onControlsEnd = () => {
@@ -234,12 +236,23 @@ export default class AxisOrbit {
             this.resetOrbit();
         };
 
+        this._onReleaseVisualLock = ( event ) => {
+            event.preventDefault();
+            const player = l.scenograph.actors && l.scenograph.actors.player;
+            if ( player && typeof player.clearVisualLock === 'function' ) {
+                player.clearVisualLock();
+            }
+        };
+
         this._onResize = () => {
             this.syncSize();
         };
 
         window.addEventListener( 'resize', this._onResize );
         this.resetButton.addEventListener( 'click', this._onReset );
+        if ( this.releaseButton ) {
+            this.releaseButton.addEventListener( 'click', this._onReleaseVisualLock );
+        }
     }
 
     bindHangarLookEvents() {
@@ -350,7 +363,7 @@ export default class AxisOrbit {
         if ( ! player ) {
             return false;
         }
-        if ( l.ui && l.ui.inventory && l.ui.inventory.blocksInput() ) {
+        if ( player.flightInputBlocked && player.flightInputBlocked() ) {
             return false;
         }
 
@@ -572,6 +585,7 @@ export default class AxisOrbit {
         }
 
         this.syncHelperFromPlayer();
+        this.syncResetButton();
     }
 
     syncHelperFromPlayer() {
@@ -646,16 +660,35 @@ export default class AxisOrbit {
     }
 
     /**
-     * Recentre is flight-only — hangar look already turns the person with the view.
+     * Recentre is flight-only and only while the player has moved the camera.
      */
     syncResetButton() {
         if ( ! this.resetButton ) {
             return;
         }
 
-        const showReset = ! this.isHangarPerson();
+        const player = l.scenograph.actors && l.scenograph.actors.player;
+        const showReset = ! this.isHangarPerson()
+            && !!( player && player.userOrbitActive );
         this.resetButton.hidden = ! showReset;
         this.resetButton.style.display = showReset ? '' : 'none';
+        this.syncReleaseButton();
+    }
+
+    /**
+     * Release target appears under Recentre while camera visual lock is active.
+     */
+    syncReleaseButton() {
+        if ( ! this.releaseButton ) {
+            return;
+        }
+
+        const player = l.scenograph.actors && l.scenograph.actors.player;
+        const showRelease = ! this.isHangarPerson()
+            && player
+            && typeof player.hasVisualLock === 'function'
+            && player.hasVisualLock();
+        this.releaseButton.hidden = ! showRelease;
     }
 
     setVisible( show ) {
@@ -688,6 +721,9 @@ export default class AxisOrbit {
 
         window.removeEventListener( 'resize', this._onResize );
         this.resetButton.removeEventListener( 'click', this._onReset );
+        if ( this.releaseButton ) {
+            this.releaseButton.removeEventListener( 'click', this._onReleaseVisualLock );
+        }
         this.teardownHangarLookListeners();
 
         if ( this.controls ) {

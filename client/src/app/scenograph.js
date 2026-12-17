@@ -26,6 +26,7 @@ import Controls from "@/scenograph/controls.js";
 import Director from "@/scenograph/director.js";
 import Effects from "@/scenograph/effects";
 import Events from "./scenograph/events";
+import Game from "@/scenograph/game.js";
 import Materials from "@/scenograph/materials.js";
 import Objects from "@/scenograph/objects";
 import Overlays from "@/scenograph/overlays.js";
@@ -55,6 +56,12 @@ export default class Scenograph {
     controls;
 
     effects;
+
+    /**
+     * Bridge between scenograph and shared game simulation.
+     * @instance Game
+     */
+    game;
 
     materials;
 
@@ -110,6 +117,11 @@ export default class Scenograph {
         this.events = new Events();
 
         /**
+         * Simulation bridge — wires live client I/O into shared game actors.
+         */
+        this.game = new Game();
+
+        /**
          * Custom materials.
          */
         this.materials = new Materials();
@@ -155,7 +167,6 @@ export default class Scenograph {
         this.time = new YUKA.Time();
 
     }
-
 
     /**
      * Game 3D initialiser, called by l when it's finished loading.
@@ -238,17 +249,40 @@ export default class Scenograph {
 
         if ( l.current_scene.started ) {
 
+            // objects.animate syncs meshes after game-core World.update.
+            const objectsAnimate = l.scenograph.objects
+                && l.scenograph.objects.animate;
+
             if ( l.current_scene.animation_queue.length > 0 ) {
                 for (
                     var i = 0;
                     i < l.current_scene.animation_queue.length;
                     i++
                 ) {
-                    l.current_scene.animation_queue[ i ]( delta );
+                    const frame = l.current_scene.animation_queue[ i ];
+                    if ( frame === objectsAnimate ) {
+                        continue;
+                    }
+                    frame( delta );
                 }
             }
 
+            // YUKA proposes NPC poses into aircraft.nextPosition for Flight.update.
             l.scenograph.entityManager.update( delta );
+
+            // Client hosts World.update here; presentation follows.
+            if ( l.scenograph.game && typeof l.scenograph.game.animate === 'function' ) {
+                l.scenograph.game.animate( delta );
+            }
+
+            const player = l.scenograph.actors && l.scenograph.actors.player;
+            if ( player && typeof player.presentFlight === 'function' ) {
+                player.presentFlight( delta );
+            }
+
+            if ( typeof objectsAnimate === 'function' ) {
+                objectsAnimate( delta );
+            }
 
             updateTriggers( currentTime );
 

@@ -67,10 +67,8 @@ export default class hangarRoute {
             watch.departing = false;
             watch.promptDismissed = false;
             watch.promptKeyHeld = false;
-            watch.lastShipPos = null;
             watch.cityMeshes = null;
             watch.cityBoxes = null;
-            watch.cityRay = new THREE.Raycaster();
             l.scenograph.hangar = watch;
             watch.setupPrompt();
         }
@@ -163,6 +161,10 @@ export default class hangarRoute {
       place( ship, 0, -7.5, -2.5 );
       ship.airSpeed = 0;
       ship.verticalSpeed = 0;
+      if ( typeof ship.clearPresentationPose === 'function' ) {
+          ship.clearPresentationPose();
+      }
+      ship.worldFlightActive = false;
 
       place( l.scenograph.actors.player.actorInstance.object, 0, -2.5, 10 );
 
@@ -227,8 +229,6 @@ export default class hangarRoute {
         this.promptKeyHeld = false;
         this.promptOpen = false;
         this.promptMode = null;
-        this.lastShipPos = this.lastShipPos || null;
-        this.cityRay = this.cityRay || new THREE.Raycaster();
         this.setupLog();
     }
 
@@ -262,7 +262,8 @@ export default class hangarRoute {
     }
 
     /**
-     * Session log line, e.g. "Player entered Hangar 2 of Lambda City".
+     * Session log entry, e.g. "**Player** entered Hangar 2 of Lambda City".
+     * Returns a rich game-log entry so the actor name is emphasised.
      */
     composeHangarLogLine( verb ) {
         const player = l.scenograph && l.scenograph.actors
@@ -275,6 +276,7 @@ export default class hangarRoute {
             ? player.actorInstance.config.hangar
             : null;
 
+        const actorName = 'Player';
         const bay = hangar && hangar.hangarName ? hangar.hangarName : 'hangar';
         const structure = hangar && hangar.structure
             ? hangar.structure
@@ -285,7 +287,14 @@ export default class hangarRoute {
                 ? this.targetStructure.userData.config.name
                 : 'the city' );
 
-        return 'Player ' + verb + ' ' + bay + ' of ' + structure;
+        const rest = ' ' + verb + ' ' + bay + ' of ' + structure;
+        return {
+            plain: actorName + rest,
+            parts: [
+                { text: actorName, emphasize: true },
+                { text: rest },
+            ],
+        };
     }
 
     promptLine( mode ) {
@@ -411,7 +420,7 @@ export default class hangarRoute {
             return;
         }
         if ( l.mode === 'single_player' ) {
-            this.preventCityClip();
+            // City clip runs once from scenograph.animate after YUKA updates.
             this.updateEnterPrompt();
         }
     }
@@ -543,46 +552,6 @@ export default class hangarRoute {
             dist = Math.min( dist, point.distanceTo( box.clampPoint( point, new THREE.Vector3() ) ) );
         } );
         return dist;
-    }
-
-    preventCityClip() {
-        const player = l.scenograph.actors.player;
-        if ( ! player || player.mode !== 'vehicle' ) {
-            return;
-        }
-
-        const ship = player.vehicle.mesh.userData.object.position;
-        const meshes = this.getCityMeshes();
-        if ( meshes.length === 0 ) {
-            return;
-        }
-
-        if ( ! this.lastShipPos ) {
-            this.lastShipPos = { x: ship.x, y: ship.y, z: ship.z };
-            return;
-        }
-
-        const origin = new THREE.Vector3( this.lastShipPos.x, this.lastShipPos.y, this.lastShipPos.z );
-        const next = new THREE.Vector3( ship.x, ship.y, ship.z );
-        const travel = next.clone().sub( origin );
-        const distance = travel.length();
-
-        if ( distance > 0.001 ) {
-            this.cityRay.set( origin, travel.normalize() );
-            this.cityRay.far = distance + 8;
-            const hits = this.cityRay.intersectObjects( meshes, true );
-            if ( hits.length > 0 && hits[0].distance <= distance + 8 ) {
-                ship.x = this.lastShipPos.x;
-                ship.y = this.lastShipPos.y;
-                ship.z = this.lastShipPos.z;
-                player.vehicle.mesh.userData.object.airSpeed = 0;
-                player.vehicle.mesh.userData.object.verticalSpeed = 0;
-                player.vehicle.updateMesh();
-                return;
-            }
-        }
-
-        this.lastShipPos = { x: ship.x, y: ship.y, z: ship.z };
     }
 
     /**
@@ -730,7 +699,6 @@ export default class hangarRoute {
 
         this.departing = false;
         this.promptDismissed = false;
-        this.lastShipPos = null;
 
         this.hidePrompt();
         if ( l.ui && l.ui.inventory ) {
@@ -758,7 +726,6 @@ export default class hangarRoute {
         this.departing = false;
         this.promptDismissed = true;
         this.promptKeyHeld = false;
-        this.lastShipPos = null;
         this.promptMode = 'enter';
         this.setPlayerCameraNear( 2.5 );
         l.scenograph.overlays.activate();
@@ -808,14 +775,20 @@ export default class hangarRoute {
         if ( player.person && player.person.mesh ) {
             player.person.mesh.visible = true;
         }
-        this.targetStructure = l.scenograph.objects.structures.platform.instances[0];
 
-        const ship = player.vehicle
+        const aircraft = player.vehicle
             && player.vehicle.mesh
             && player.vehicle.mesh.userData
             && player.vehicle.mesh.userData.object
-            ? player.vehicle.mesh.userData.object.position
+            ? player.vehicle.mesh.userData.object
             : null;
+        if ( aircraft && typeof aircraft.serviceAtHangar === 'function' ) {
+            aircraft.serviceAtHangar();
+        }
+
+        this.targetStructure = l.scenograph.objects.structures.platform.instances[0];
+
+        const ship = aircraft ? aircraft.position : null;
         this.assignApproachHangar( ship );
 
         this.loadHangar();

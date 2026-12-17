@@ -1,12 +1,14 @@
 /**
  * Missile
+ *
+ * Client presentation only: mesh spawn, pose sync, trails and explosions.
+ * Simulation lives on World.missiles (game systems/weapons/missiles).
  */
 
 /**
  * Vendor libs
  */
 import * as THREE from 'three';
-import { TrailRenderer } from '@/../vendor/TrailRenderer.js';
 
 /**
  * Internal libs and helpers.
@@ -14,17 +16,15 @@ import { TrailRenderer } from '@/../vendor/TrailRenderer.js';
 import l from '@/helpers/l.js';
 import { proceduralBuilding, proceduralMetalMaterial2 } from '@/scenograph/materials.js';
 
-import MissileProjectile from '#/game/src/objects/projectiles/missile';
-
 export default class Missile {
 
-    // Array of active missiles on the scene
-    active;
+    // Presentation meshes keyed by MissileProjectile identity.
+    presenting;
 
     // Array of active explosions on the scene
     explosions;
 
-    // THREE.Mesh
+    // THREE.Mesh template
     mesh;
 
     // The scale of the mesh.
@@ -35,17 +35,22 @@ export default class Missile {
 
         this.size = 10;
 
-        // Setup active missile array.
-        this.active = [];
+        // projectile → mesh
+        this.presenting = new Map();
 
         // Track active explosions.
         this.explosions = [];
 
     }
 
-    async load() {
+    /**
+     * Presentation meshes currently on scene (HUD / legacy readers).
+     */
+    get active() {
+        return Array.from( this.presenting.values() );
+    }
 
-        //const material = new THREE.MeshBasicMaterial( {color: 0xff0000, transparent: true, opacity: 1.0, side: THREE.DoubleSide} ); 
+    async load() {
 
         const material = proceduralBuilding( {
             uniforms: {
@@ -68,22 +73,50 @@ export default class Missile {
         this.mesh.userData.targetable = false; // @todo: allow shooting at them when guns are introduced
         this.mesh.userData.objectClass = 'missiles';
 
-        this.mesh.add(this.getMissileBody());
+        this.mesh.add( this.getMissileBody() );
 
     }
 
-    async targetLost( targetMeshUuid ) {
+    /**
+     * Spawn presentation for a World-launched projectile.
+     */
+    presentLaunch( projectile, originMesh, originCoords, destMesh, destCoords ) {
+        if ( ! projectile || ! this.mesh ) {
+            return null;
+        }
 
-        l.scenograph.objects.projectiles.missile.active.forEach( ( missile, index ) => {
-            // Detonate early if missile target was lost.
-            if ( missile.userData.destMesh.uuid == targetMeshUuid ) {
-                l.scenograph.objects.projectiles.missile.animateMissileEnd( missile, index );
-            }
-        } );
+        const now = l.current_scene.stats.currentTime;
+        const newMissile = this.mesh.clone();
+
+        newMissile.userData.created = now;
+        newMissile.userData.originMesh = originMesh;
+        newMissile.userData.originCoords = originCoords;
+        newMissile.userData.destMesh = destMesh;
+        newMissile.userData.destCoords = destCoords;
+        newMissile.userData.object = projectile;
+
+        projectile.missileMesh = newMissile;
+
+        newMissile.position.x = originCoords.x;
+        newMissile.position.y = originCoords.y;
+        newMissile.position.z = originCoords.z;
+
+        newMissile.lookAt(
+            originCoords.x + projectile.direction.x,
+            originCoords.y + projectile.direction.y,
+            originCoords.z + projectile.direction.z
+        );
+
+        l.current_scene.scene.add( newMissile );
+        this.presenting.set( projectile, newMissile );
+
+        newMissile.userData.trail = l.current_scene.effects.trail.createTrail( newMissile, 0, 0, -1.5 );
+
+        return newMissile;
     }
 
     async loadExplosion( position ) {
-        const explosionVideo = document.getElementById( 'explosion' ).cloneNode(true);
+        const explosionVideo = document.getElementById( 'explosion' ).cloneNode( true );
         explosionVideo.play();
         explosionVideo.playbackRate = 1.5;
 
@@ -91,12 +124,12 @@ export default class Missile {
         texture.colorSpace = THREE.SRGBColorSpace;
         texture.wrapS = THREE.RepeatWrapping;
         texture.wrapT = THREE.RepeatWrapping;
-        texture.repeat.set( 16/9, 1 );
+        texture.repeat.set( 16 / 9, 1 );
 
-        const material = new THREE.ShaderMaterial({
+        const material = new THREE.ShaderMaterial( {
             uniforms: {
                 map: { value: texture },
-                color: { value: new THREE.Color(0xffffff) },
+                color: { value: new THREE.Color( 0xffffff ) },
                 threshold: { value: 0.55 },
                 smoothness: { value: 0.05 },
                 rotation: { value: Math.random() * Math.PI - Math.PI * 0.5 }
@@ -143,7 +176,7 @@ export default class Missile {
             `,
             transparent: true,
             depthWrite: false
-        });
+        } );
 
         const mesh = new THREE.Sprite( material );
 
@@ -159,50 +192,11 @@ export default class Missile {
 
         l.current_scene.scene.add( mesh );
 
-        l.scenograph.objects.projectiles.missile.explosions.push( mesh );
+        this.explosions.push( mesh );
     }
 
-    /**
-     * Fires a missile at a target.
-     *
-     * @param {*} originMesh Missile origin mesh
-     * @param {*} originCoords Missile origin coordinates (at time of firing)
-     * @param {*} destMesh Missile destination mesh (for collision detection)
-     * @param {*} destCoords Destination coordinates for flight path
-     */
-    async fireMissile( originMesh, originCoords, destMesh, destCoords ) {
-        let newMissile = l.scenograph.objects.projectiles.missile.mesh.clone();
-
-        // Attach metas.
-        newMissile.userData.created = l.current_scene.stats.currentTime;
-        newMissile.userData.originMesh = originMesh;
-        newMissile.userData.originCoords = originCoords;
-        newMissile.userData.destMesh = destMesh;
-        newMissile.userData.destCoords = destCoords;
-        newMissile.userData.object = new MissileProjectile( newMissile );
-        
-        // Set starting position
-        newMissile.position.x = originCoords.x;
-        newMissile.position.y = originCoords.y;
-        newMissile.position.z = originCoords.z;
-
-        newMissile.lookAt( destCoords );
-
-        // Add missile to the scene
-        l.current_scene.scene.add(newMissile);
-
-        // Add missile to the active missiles array (for animation etc)
-        l.scenograph.objects.projectiles.missile.active.push( newMissile );
-
-        // Add a trail to the missile.
-        newMissile.userData.trail = l.current_scene.effects.trail.createTrail( newMissile, 0, 0, -1.5 );
-    }
-
-    // getMissileHead
-    // getMissileTail
     getMissileBody() {
         const geometry = new THREE.CapsuleGeometry( 1, 40, 8, 16 );
-        // const material = new THREE.MeshBasicMaterial( {color: 0x00ff00} ); 
         const material = proceduralMetalMaterial2( {
             uniforms: {
                 scale         :  { value: .75 },                                             // Scale
@@ -220,52 +214,121 @@ export default class Missile {
 
     /**
      * Animate hook.
-     * 
+     *
      * This method is called within the main animation loop and
      * therefore must only reference global objects or properties.
-     * 
+     *
      * @method animate
      * @memberof Missile
      * @global
      * @note All references within this method should be globally accessible.
     **/
-    animate() {
-        const destroyedTargets = new Set();
+    animate( delta ) {
+        const world = l.current_scene && l.current_scene.world;
+        const missiles = world && world.missiles;
+        const live = missiles && typeof missiles.getActive === 'function'
+            ? missiles.getActive()
+            : [];
 
-        // @todo: v7: This has to be simulated on the server somehow..
-        l.scenograph.objects.projectiles.missile.active.forEach( ( missile, index ) => {
-            const [ damage, targetDestroyed ] = missile.userData.object.hitCalculation();
-            
-            if ( targetDestroyed ) {
-                destroyedTargets.add( missile.userData.destMesh.uuid );
-            }
-            if (
-                // Check if
-                // - it's been 10 seconds OR
-                // - the missile has collided
-                // since the missile was fired, explode if so
-                ( parseFloat( l.current_scene.stats.currentTime ) >= parseFloat( missile.userData.created ) + 10000 ) ||
-                ( damage )
-            ) {
-                l.scenograph.objects.projectiles.missile.animateMissileEnd( missile, index );
-            }
-            // Otherwise keep flying forward.
-            else {
-                l.scenograph.objects.projectiles.missile.animateMissileFlight( missile );
-            }
-        } );
+        const liveSet = new Set( live );
 
-        // Destroy all missiles headed toward the target.
-        l.scenograph.objects.projectiles.missile.active = l.scenograph.objects.projectiles.missile.active.filter( missile => {
-            const remove = destroyedTargets.has( missile.userData.destMesh.uuid );
-            if (remove) l.scenograph.objects.projectiles.missile.targetLost( missile.userData.destMesh.uuid );
-            return !remove;
-        });
+        // Pose sync for living seekers.
+        for ( let i = 0; i < live.length; i++ ) {
+            const projectile = live[ i ];
+            let mesh = this.presenting.get( projectile );
+            if ( ! mesh && projectile.missileMesh ) {
+                mesh = projectile.missileMesh;
+                this.presenting.set( projectile, mesh );
+            }
+            if ( ! mesh ) {
+                continue;
+            }
+            this.applyGuidanceToMesh( mesh );
+            if ( mesh.userData.trail ) {
+                mesh.userData.trail.update();
+            }
+        }
 
-        l.scenograph.objects.projectiles.missile.explosions.forEach( ( explosion, index ) => {
-            // Check if it's been 2 seconds since the explosion started, remove if so
-            if ( parseFloat( l.current_scene.stats.currentTime ) >= parseFloat( explosion.userData.created ) + 2000 ) {               
-                // Remove the explosion from the scene.
+        // End presentation for projectiles removed this update.
+        if ( missiles && Array.isArray( missiles.lastEnded ) ) {
+            for ( let i = 0; i < missiles.lastEnded.length; i++ ) {
+                const entry = missiles.lastEnded[ i ];
+                this.endPresentation( entry.projectile );
+            }
+        }
+
+        // Sweep any orphaned meshes no longer in the sim registry.
+        const orphans = [];
+        for ( const [ projectile, mesh ] of this.presenting.entries() ) {
+            if ( ! liveSet.has( projectile ) ) {
+                orphans.push( [ projectile, mesh ] );
+            }
+        }
+        for ( let i = 0; i < orphans.length; i++ ) {
+            this.endPresentation( orphans[ i ][ 0 ], orphans[ i ][ 1 ] );
+        }
+
+        this.presentExplosions();
+    }
+
+    /**
+     * Copy guidance state onto the Three mesh (local −Z = flight direction).
+     */
+    applyGuidanceToMesh( missile ) {
+        const projectile = missile.userData.object;
+        if ( ! projectile || ! projectile.position || ! projectile.direction ) {
+            return;
+        }
+        missile.position.set(
+            projectile.position.x,
+            projectile.position.y,
+            projectile.position.z
+        );
+        missile.lookAt(
+            projectile.position.x + projectile.direction.x,
+            projectile.position.y + projectile.direction.y,
+            projectile.position.z + projectile.direction.z
+        );
+
+        // Keep destMesh in sync for any legacy readers.
+        if ( projectile.getSeekMesh ) {
+            missile.userData.destMesh = projectile.getSeekMesh();
+        }
+    }
+
+    endPresentation( projectile, mesh ) {
+        if ( projectile && ! this.presenting.has( projectile ) && ! mesh ) {
+            return;
+        }
+        const presentation = mesh || this.presenting.get( projectile );
+        if ( ! presentation ) {
+            if ( projectile ) {
+                this.presenting.delete( projectile );
+            }
+            return;
+        }
+
+        const impact = projectile && projectile.position
+            ? projectile.position
+            : ( presentation.userData.destMesh
+                ? presentation.userData.destMesh.position
+                : presentation.position );
+
+        this.presenting.delete( projectile );
+        l.current_scene.scene.remove( presentation );
+        if ( presentation.userData.trail ) {
+            presentation.userData.trail.destroyMesh();
+            presentation.userData.trail.deactivate();
+        }
+        this.loadExplosion(
+            new THREE.Vector3( impact.x, impact.y, impact.z )
+        );
+    }
+
+    presentExplosions() {
+        for ( let index = this.explosions.length - 1; index >= 0; index-- ) {
+            const explosion = this.explosions[ index ];
+            if ( parseFloat( l.current_scene.stats.currentTime ) >= parseFloat( explosion.userData.created ) + 2000 ) {
                 l.current_scene.scene.remove( explosion );
                 explosion.geometry.dispose();
                 explosion.material.uniforms.map.value.dispose();
@@ -273,18 +336,16 @@ export default class Missile {
                 explosion.material.dispose();
                 l.current_scene.renderers.webgl.renderLists.dispose();
 
-                // Tidy up the explosion video element.
                 explosion.userData.video.pause();
                 explosion.userData.video.src = '';
-                explosion.userData.video.removeAttribute('src'); // Sometimes needed for Safari
-                explosion.userData.video.load();                 // Ensures src is cleared
+                explosion.userData.video.removeAttribute( 'src' );
+                explosion.userData.video.load();
 
-                if (explosion.userData.video.parentNode) explosion.userData.video.parentNode.removeChild(explosion.userData.video);
+                if ( explosion.userData.video.parentNode ) {
+                    explosion.userData.video.parentNode.removeChild( explosion.userData.video );
+                }
 
-                explosion = null;
-
-                // Remove from the tracking array.
-                l.scenograph.objects.projectiles.missile.explosions.splice( index, 1 );
+                this.explosions.splice( index, 1 );
             }
             else {
                 explosion.lookAt( l.scenograph.cameras.active.position );
@@ -297,24 +358,7 @@ export default class Missile {
                     explosion.scale.z *= 0.996;
                 }
             }
-        } );
-    }
-
-    animateMissileFlight( missile ) {
-        
-        let missileAge = parseFloat( missile.userData.created ) - parseFloat(l.current_scene.stats.currentTime );
-        let missileSpeed = 1 + 4 * Math.min( ( missileAge / 2000 ), 1 );
-        missile.lookAt( missile.userData.destMesh.position );
-        missile.translateZ(-missileSpeed); // 5 meters per frame at 60fps is approx 432km per hour
-        missile.userData.trail.update();
-    }
-
-    animateMissileEnd( missile, activeIndex ) {
-        l.scenograph.objects.projectiles.missile.active.splice( activeIndex, 1 );
-        l.current_scene.scene.remove( missile );
-        missile.userData.trail.destroyMesh();
-        missile.userData.trail.deactivate();
-        l.scenograph.objects.projectiles.missile.loadExplosion( missile.userData.destMesh.position );
+        }
     }
 
 }

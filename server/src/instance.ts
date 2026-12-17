@@ -59,6 +59,10 @@ module.exports = class Instance {
         // Move all ships
         active_scene.objects.ships.forEach((ship) => {
             ship.move( active_scene.delta );
+            // move() only proposes nextPosition; commit when no World resolver is wired.
+            if ( typeof ship.commitNextPosition === 'function' ) {
+                ship.commitNextPosition();
+            }
 
             if (ship.changing != false) {
                 ship.changing = false;

@@ -1,0 +1,56 @@
+//- Locked target card for the HUD combat strip.
+.hud-locked-target(data-uuid='')
+    .target-meta
+        .name —
+        .distance —
+    .hull-meter.healthy
+        .track
+            .segments
+                - for (var i = 0; i < 20; i++)
+                    .seg
+        .readout
+            .pct 100%
+    button.hud-visual-lock.window_action(
+        type='button'
+        data-action='visual-lock'
+        aria-label='Lock camera on target'
+        aria-pressed='false'
+    )
+        //- Closed lock = acquire visual lock
+        span.hud-visual-lock-icon.hud-visual-lock-icon--lock(aria-hidden='true')
+            svg(xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none')
+                path(
+                    d='M7 10V8a5 5 0 0 1 10 0v2'
+                    stroke='currentColor'
+                    stroke-width='2'
+                    stroke-linecap='round'
+                )
+                rect(
+                    x='5'
+                    y='10'
+                    width='14'
+                    height='10'
+                    rx='2'
+                    stroke='currentColor'
+                    stroke-width='2'
+                )
+                circle(cx='12' cy='15' r='1.5' fill='currentColor')
+        //- Open lock = release visual lock
+        span.hud-visual-lock-icon.hud-visual-lock-icon--release(aria-hidden='true')
+            svg(xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none')
+                path(
+                    d='M7 10V8a5 5 0 0 1 9.9-1'
+                    stroke='currentColor'
+                    stroke-width='2'
+                    stroke-linecap='round'
+                )
+                rect(
+                    x='5'
+                    y='10'
+                    width='14'
+                    height='10'
+                    rx='2'
+                    stroke='currentColor'
+                    stroke-width='2'
+                )
+                circle(cx='12' cy='15' r='1.5' fill='currentColor')

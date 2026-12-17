@@ -56,3 +56,8 @@
 
     &.is-error
         color: #ffb4b4
+
+// Sensors modal sits above session Save / Exit while open.
+body:has(#sensors:not([hidden])) #ui_overlay .session_chrome
+    pointer-events: none
+    opacity: 0.35

@@ -29,6 +29,22 @@ export default class ObjectBase {
     constructor() {
     }
 
+    /**
+     * Apply optional YAML position / rotation onto this object.
+     */
+    public applyConfigPose( config: any = {} ): void {
+        if ( config.position ) {
+            this.position.x = config.position.x;
+            this.position.y = config.position.y;
+            this.position.z = config.position.z;
+        }
+        if ( config.rotation ) {
+            this.rotation.x = config.rotation.x;
+            this.rotation.y = config.rotation.y;
+            this.rotation.z = config.rotation.z;
+        }
+    }
+
     public getAABB() {
         return {
             min: {

@@ -181,6 +181,8 @@ We'd love to have your helping hand on `Langenium`! See the [issues list][issues
 
 This is currently an indie passion project so all ideas are welcome. Feel free to lodge an issue, PR or get in touch to discuss how you would like to contribute. A project as ambitious as this needs all the help it can get!
 
+For coding conventions, see [CONVENTIONS.md](CONVENTIONS.md). Coding agents also follow [AGENTS.md](AGENTS.md).
+
 ## Versioning
 
 See the [changelog][changelog] for an overview of Langenium's history.

@@ -32,6 +32,7 @@ import Sky2 from "@/scenograph/objects/environment/sky2";
 import { createDoor, createOfficeRoom, doorHeight, doorWidth } from "@/scenograph/objects/structures/office_room";
 
 // Projectiles
+import Decoy from "@/scenograph/objects/projectiles/decoy";
 import Missile from "@/scenograph/objects/projectiles/missile";
 
 // Structures
@@ -69,6 +70,7 @@ export default class Objects {
             doorWidth: doorWidth,
         };
         this.projectiles = {
+            decoy: new Decoy(),
             missile: new Missile()
         };
         this.structures = {
@@ -119,6 +121,7 @@ export default class Objects {
         l.scenograph.objects.structures.refinery.animate( currentTime );
         l.scenograph.objects.structures.terminal.animate( currentTime );
         l.scenograph.objects.projectiles.missile.animate( currentTime );
+        l.scenograph.objects.projectiles.decoy.animate( currentTime );
         l.scenograph.objects.vehicles.cargoShip.animate( currentTime );
         l.scenograph.objects.vehicles.raven.animate( currentTime );
     }

@@ -39,7 +39,9 @@ export default class Refinery {
 
         let i = this.instances.length;
 
-        refinery.name = 'Extractor #' + ( i + 1 );
+        refinery.name = 'Refinery #' + ( i + 1 );
+        refinery.userData.objectClass = 'refinery';
+        refinery.userData.targetable = true;
 
         this.instances.push( refinery );
 

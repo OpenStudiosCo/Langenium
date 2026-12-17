@@ -85,6 +85,7 @@ export default class Sensors {
         this.contactBlips.resetGhostLayout();
         this.contactBlips.syncBlips();
         // After blips so the player's chart position is current for the camera start pose.
+        this.scene.alignRestPose();
         if ( ! this.scene.beginTransition( false ) ) {
             this.scene.resetCamera();
         }

@@ -15,6 +15,9 @@ import {
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
+// Horizontal facing of the unrotated resting pose (camera on +Z looking at the origin).
+const HOME_FORWARD = new THREE.Vector3( 0, 0, -1 );
+
 export default class SensorsScene {
 
     sensors;
@@ -60,10 +63,17 @@ export default class SensorsScene {
         this.camera.position.setLength( this.controls.minDistance );
         this.controls.enabled = false;
 
-        // Resting chart pose every open settles into.
+        // Resting chart pose as an offset from the player (facing -Z). Each open yaws
+        // it onto the ship's heading into the rest pose (see alignRestPose).
         this._homePosition = this.camera.position.clone();
         this._homeQuaternion = this.camera.quaternion.clone();
         this._homeFov = this.camera.fov;
+        this._restPosition = this._homePosition.clone();
+        this._restQuaternion = this._homeQuaternion.clone();
+        this._forward = new THREE.Vector3();
+        this._yawQuaternion = new THREE.Quaternion();
+        this._origin = new THREE.Vector3();
+        this._anchorDelta = new THREE.Vector3();
 
         // Open / close transition between the flight camera and the chart pose.
         this._transition = null;
@@ -83,6 +93,30 @@ export default class SensorsScene {
             // Orbit input waits for the camera to settle.
             this.controls.enabled = !! enabled && ! this._transition;
         }
+    }
+
+    /**
+     * The player's blip: the chart's orbit centre. Chart altitude is sea-relative,
+     * so a high-flying player sits above the grid's own origin.
+     */
+    getAnchor() {
+        const playerBlip = this.sensors.chart.playerBlip;
+        return playerBlip ? playerBlip.position : this._origin;
+    }
+
+    /**
+     * Keep the orbit centred on the player as altitude changes, carrying the
+     * camera by the same step so the view doesn't swing.
+     */
+    followPlayer() {
+        if ( ! this.controls ) {
+            return;
+        }
+
+        const anchor = this.getAnchor();
+        this._anchorDelta.subVectors( anchor, this.controls.target );
+        this.camera.position.add( this._anchorDelta );
+        this.controls.target.copy( anchor );
     }
 
     isTransitioning() {
@@ -117,6 +151,32 @@ export default class SensorsScene {
     }
 
     /**
+     * Yaw the resting pose about the chart's vertical axis so the chart opens
+     * facing the same way as the flight camera (and so its view frustum).
+     * Falls back to the unrotated pose without a flight view or a flat heading.
+     */
+    alignRestPose() {
+        this._restPosition.copy( this._homePosition );
+        this._restQuaternion.copy( this._homeQuaternion );
+
+        const flight = l.scenograph.cameras && l.scenograph.cameras.player;
+        if ( ! flight ) {
+            return;
+        }
+
+        this._forward.set( 0, 0, -1 ).applyQuaternion( flight.quaternion );
+        this._forward.y = 0;
+        if ( this._forward.lengthSq() < 1e-6 ) {
+            return;
+        }
+
+        this._forward.normalize();
+        this._yawQuaternion.setFromUnitVectors( HOME_FORWARD, this._forward );
+        this._restPosition.applyQuaternion( this._yawQuaternion );
+        this._restQuaternion.premultiply( this._yawQuaternion );
+    }
+
+    /**
      * Opening pulls the chart camera out from the flight pose to its resting
      * pose while the sensors container fades in over the flight view; closing
      * runs the same path backwards from wherever the camera is.
@@ -133,8 +193,7 @@ export default class SensorsScene {
             this._fixedFov = this.camera.fov;
         }
         else {
-            this._fixedPosition.copy( this._homePosition );
-            this._fixedQuaternion.copy( this._homeQuaternion );
+            this._fixedQuaternion.copy( this._restQuaternion );
             this._fixedFov = this._homeFov;
         }
 
@@ -156,6 +215,10 @@ export default class SensorsScene {
         const transition = this._transition;
         const eased = THREE.MathUtils.smoothstep( t, 0, 1 );
         this.readFlightPose();
+        if ( ! transition.closing ) {
+            // Rest pose is an offset from the player; follow it while they climb or dive.
+            this._fixedPosition.copy( this._restPosition ).add( this.getAnchor() );
+        }
 
         // Open: flight → fixed pose. Close: fixed pose → flight.
         const closing = transition.closing;
@@ -190,8 +253,12 @@ export default class SensorsScene {
      * Put the camera back on its resting chart pose.
      */
     resetCamera() {
-        this.camera.position.copy( this._homePosition );
-        this.camera.quaternion.copy( this._homeQuaternion );
+        const anchor = this.getAnchor();
+        if ( this.controls ) {
+            this.controls.target.copy( anchor );
+        }
+        this.camera.position.copy( this._restPosition ).add( anchor );
+        this.camera.quaternion.copy( this._restQuaternion );
         this.camera.fov = this._homeFov;
         this.camera.updateProjectionMatrix();
     }
@@ -250,6 +317,7 @@ export default class SensorsScene {
         }
 
         if ( this.controls ) {
+            this.followPlayer();
             this.controls.update();
         }
     }

@@ -312,14 +312,15 @@ export default class SensorsScene {
 
     updateControls() {
         // The transition owns the camera; orbit controls would snap it back to the target.
-        if ( this.updateTransition() ) {
-            return;
-        }
-
-        if ( this.controls ) {
+        if ( ! this.updateTransition() && this.controls ) {
             this.followPlayer();
             this.controls.update();
         }
+
+        // Markers and labels project through the camera's matrices, which the
+        // renderer only refreshes at the end of the frame — one frame behind the
+        // canvas while orbiting. Refresh them now so DOM icons stay glued.
+        this.camera.updateMatrixWorld();
     }
 
 

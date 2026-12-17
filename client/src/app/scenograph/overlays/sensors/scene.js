@@ -50,6 +50,8 @@ export default class SensorsScene {
         this.controls.maxDistance = 320;
         this.controls.maxPolarAngle = Math.PI * 0.48;
         this.controls.target.set( 0, 0, 0 );
+        // Open fully zoomed in, keeping the initial viewing angle.
+        this.camera.position.setLength( this.controls.minDistance );
         this.controls.enabled = false;
     }
 

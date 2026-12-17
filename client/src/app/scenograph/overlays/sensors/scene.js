@@ -45,6 +45,7 @@ export default class SensorsScene {
         this.controls.enablePan = false;
         this.controls.enableDamping = true;
         this.controls.dampingFactor = 0.08;
+        this.controls.zoomSpeed = 2;
         this.controls.minDistance = 28;
         // Zoom out far enough to read the full disc and contacts just beyond the ring.
         this.controls.maxDistance = 320;

@@ -16,6 +16,8 @@ import {
     WORLD_SCALE,
     COLOUR_GRID,
     COLOUR_VIEW,
+    COLOUR_SCANNER_RANGE,
+    SCANNER_RANGE_OPACITY,
     COLOUR_LON,
     COLOUR_LAT,
     VIEW_FRUSTUM_NEAR,
@@ -205,31 +207,21 @@ export default class SensorsChart {
 
     /**
      * Sphere of visibility: a unit sphere scaled each frame to the scanners'
-     * vision range, faintly filled with a wireframe so its volume reads.
+     * vision range. Only the far (back) faces draw, so it reads as the inside
+     * of a bubble around the player without covering what sits within it.
      */
     buildScannerRange() {
-        this.scannerRange = new THREE.Group();
-        this.scannerRange.visible = false;
-
-        const geometry = new THREE.SphereGeometry( 1, 32, 16 );
-        this.scannerRange.add( new THREE.Mesh(
-            geometry,
+        this.scannerRange = new THREE.Mesh(
+            new THREE.SphereGeometry( 1, 32, 16 ),
             new THREE.MeshBasicMaterial( {
-                color: COLOUR_VIEW,
+                color: COLOUR_SCANNER_RANGE,
                 transparent: true,
-                opacity: 0.06,
+                opacity: SCANNER_RANGE_OPACITY,
+                side: THREE.BackSide,
                 depthWrite: false,
             } )
-        ) );
-        this.scannerRange.add( new THREE.LineSegments(
-            new THREE.WireframeGeometry( geometry ),
-            new THREE.LineBasicMaterial( {
-                color: COLOUR_VIEW,
-                transparent: true,
-                opacity: 0.22,
-                depthWrite: false,
-            } )
-        ) );
+        );
+        this.scannerRange.visible = false;
 
         return this.scannerRange;
     }

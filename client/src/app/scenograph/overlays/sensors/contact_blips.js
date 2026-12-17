@@ -18,6 +18,7 @@ import {
     COLOUR_PLAYER,
     COLOUR_STRUCTURE,
 } from '@/scenograph/overlays/sensors/constants.js';
+import { createGhostMaterial } from '@/scenograph/overlays/sensors/ghost_material.js';
 import * as THREE from 'three';
 
 export default class SensorsContactBlips {
@@ -33,6 +34,7 @@ export default class SensorsContactBlips {
 
         // Scratch objects reused while syncing blips.
         this._worldScaleVec = new THREE.Vector3();
+        this._extentSize = new THREE.Vector3();
         this._offset = new THREE.Vector3();
         this._worldQuat = new THREE.Quaternion();
         this._box = new THREE.Box3();
@@ -91,18 +93,19 @@ export default class SensorsContactBlips {
         return ghostScale;
     }
 
+    /**
+     * One noise material per ghost, shared by its meshes so a single set of
+     * uniforms drives the whole structure. It reacts to the scanner pulse.
+     */
     applyGhostMaterials( root, colour, opacity ) {
+        const material = createGhostMaterial( colour, opacity, this.sensors.scannerPulse.uniforms );
+        root.userData.sensorsGhostMaterial = material;
+
         root.traverse( ( child ) => {
             if ( ! child.isMesh ) {
                 return;
             }
-            child.material = new THREE.MeshBasicMaterial( {
-                color: colour,
-                transparent: true,
-                opacity: opacity,
-                depthWrite: false,
-            } );
-            child.userData.sensorsOwnedMaterial = true;
+            child.material = material;
             child.castShadow = false;
             child.receiveShadow = false;
         } );
@@ -152,18 +155,14 @@ export default class SensorsContactBlips {
     }
 
 
+    /**
+     * Structure ghosts share source geometry; only the ghost material is ours to dispose.
+     */
     disposeObject3D( root ) {
-        root.traverse( ( child ) => {
-            // Structure ghosts share source geometry; only dispose materials we created.
-            if ( child.material && child.userData.sensorsOwnedMaterial ) {
-                if ( Array.isArray( child.material ) ) {
-                    child.material.forEach( ( material ) => material.dispose && material.dispose() );
-                }
-                else if ( child.material.dispose ) {
-                    child.material.dispose();
-                }
-            }
-        } );
+        const ghostMaterial = root.userData.sensorsGhostMaterial;
+        if ( ghostMaterial ) {
+            ghostMaterial.dispose();
+        }
     }
 
 
@@ -206,6 +205,7 @@ export default class SensorsContactBlips {
         this.forEachBlip( ( blip ) => {
             delete blip.userData.sensorsGhostScale;
             delete blip.userData.sensorsGhostTopOffset;
+            delete blip.userData.sensorsGhostExtent;
         } );
     }
 
@@ -223,6 +223,33 @@ export default class SensorsContactBlips {
         const topOffset = this._box.max.y - this.sensors._worldPos.y;
         blip.userData.sensorsGhostTopOffset = topOffset;
         return topOffset;
+    }
+
+    /**
+     * Longest side of the ghost's bounding box in chart units, cached on the blip.
+     * The ghost material scales its noise grain by it.
+     */
+    resolveStructureGhostExtent( sourceMesh, blip ) {
+        if ( typeof blip.userData.sensorsGhostExtent === 'number' ) {
+            return blip.userData.sensorsGhostExtent;
+        }
+
+        sourceMesh.updateWorldMatrix( true, true );
+        this._box.setFromObject( sourceMesh );
+        this._box.getSize( this._extentSize );
+        const longestSide = Math.max( this._extentSize.x, this._extentSize.y, this._extentSize.z );
+        const extent = longestSide * WORLD_SCALE;
+        blip.userData.sensorsGhostExtent = extent;
+        return extent;
+    }
+
+    /**
+     * Keep the ghost material aware of where the ghost sits and how big it is.
+     */
+    syncGhostMaterial( blip, extent ) {
+        const uniforms = blip.userData.sensorsGhostMaterial.uniforms;
+        uniforms.extent.value = extent;
+        uniforms.origin.value.copy( blip.position );
     }
 
 
@@ -318,6 +345,9 @@ export default class SensorsContactBlips {
                     this.sensors._worldPos.y + topOffset - seaLevel
                 ) * WORLD_SCALE;
                 markerY = Math.max( this._offset.y, topY ) + 0.8;
+
+                const extent = this.resolveStructureGhostExtent( mesh, blip );
+                this.syncGhostMaterial( blip, extent );
             }
             else {
                 // Craft have no 3D mesh; the marker sits on the contact itself.

@@ -74,10 +74,11 @@ const ghostFragmentShader = /* glsl */ `
     const vec3 ENERGISED = vec3( 0.9, 0.97, 1.0 );
     // Seconds for an energised surface to settle back to its resting noise.
     const float AFTERGLOW = 0.8;
-    // Seconds for a structure to fade from solid to see-through after a pulse.
-    const float FADE_SECONDS = 2.2;
+    // Time constant of the fade from solid to see-through after a pulse. It is
+    // rescaled (see fadeSincePass) to land on see-through as the next pulse is due.
+    const float FADE_SECONDS = 1.2;
     // How visible a structure is when no pulse has lit it for a while.
-    const float SEE_THROUGH = 0.1;
+    const float SEE_THROUGH = 0.05;
     // Chart units either side of the front that flash as it crosses.
     const float FRONT_WIDTH = 0.25;
     // Chart units over which a ghost dissolves at the edge of the scanned area.
@@ -121,6 +122,15 @@ const ghostFragmentShader = /* glsl */ `
         return seconds + pulsesSkipped * pulsePeriod;
     }
 
+    // 1.0 as a pulse crosses, easing down to exactly 0.0 when the next pulse is
+    // due, so a structure settles back to its see-through level before it is
+    // lit again. A plain exponential would still be partway up when cut off.
+    float fadeSincePass( float seconds ) {
+        float floorAtNextPulse = exp( -pulsePeriod / FADE_SECONDS );
+        float fade = ( exp( -seconds / FADE_SECONDS ) - floorAtNextPulse ) / ( 1.0 - floorAtNextPulse );
+        return max( fade, 0.0 );
+    }
+
     void main() {
         float distanceFromShip = distance( vWorld, pulseOrigin );
         float gap = pulseRadius - distanceFromShip;
@@ -133,7 +143,7 @@ const ghostFragmentShader = /* glsl */ `
         float afterglow = passed * exp( -max( seconds, 0.0 ) / AFTERGLOW );
         float front = exp( -abs( gap ) / FRONT_WIDTH );
         float energy = clamp( afterglow * 0.8 + front, 0.0, 1.0 ) * strength;
-        float presence = passed * exp( -max( seconds, 0.0 ) / FADE_SECONDS ) * strength;
+        float presence = passed * fadeSincePass( max( seconds, 0.0 ) ) * strength;
         float visibility = mix( SEE_THROUGH, 1.0, presence );
 
         vec3 local = ( vWorld - origin ) / max( extent, 0.0001 ) + seed;

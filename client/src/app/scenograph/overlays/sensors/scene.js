@@ -65,10 +65,15 @@ export default class SensorsScene {
         this._homeQuaternion = this.camera.quaternion.clone();
         this._homeFov = this.camera.fov;
 
-        // Open transition: flight camera pose → resting chart pose.
+        // Open / close transition between the flight camera and the chart pose.
         this._transition = null;
-        this._fromPosition = new THREE.Vector3();
-        this._fromQuaternion = new THREE.Quaternion();
+        this._opacity = 1;
+        this._fixedPosition = new THREE.Vector3();
+        this._fixedQuaternion = new THREE.Quaternion();
+        this._fixedFov = this._homeFov;
+        this._flightPosition = new THREE.Vector3();
+        this._flightQuaternion = new THREE.Quaternion();
+        this._flightFov = this._homeFov;
         this._playerWorld = new THREE.Vector3();
     }
 
@@ -80,78 +85,142 @@ export default class SensorsScene {
         }
     }
 
+    isTransitioning() {
+        return !! this._transition;
+    }
+
+    isClosing() {
+        return !! this._transition && this._transition.closing;
+    }
+
     /**
-     * Start the chart camera at the flight camera's pose (scaled into chart
-     * space, around the player's blip) and pull it out to the resting pose.
-     * The sensors container crossfades in over the flight view meanwhile.
+     * Flight camera pose in chart space: its offset from the player scaled
+     * around the player's blip, with the same orientation and field of view.
+     * Read every frame so the end tracking the flight view stays on it.
      */
-    beginOpenTransition() {
+    readFlightPose() {
         const flight = l.scenograph.cameras && l.scenograph.cameras.player;
         const playerMesh = getPlayerMesh();
         const playerBlip = this.sensors.chart.playerBlip;
-        if ( ! flight || ! playerMesh || ! playerBlip || ! this.sensors.container ) {
-            this.endOpenTransition();
-            return;
+        if ( ! flight || ! playerMesh || ! playerBlip ) {
+            return false;
         }
 
         playerMesh.getWorldPosition( this._playerWorld );
-        this._fromPosition
+        this._flightPosition
             .subVectors( flight.position, this._playerWorld )
             .multiplyScalar( WORLD_SCALE )
             .add( playerBlip.position );
-        this._fromQuaternion.copy( flight.quaternion );
+        this._flightQuaternion.copy( flight.quaternion );
+        this._flightFov = flight.fov || this._homeFov;
+        return true;
+    }
+
+    /**
+     * Opening pulls the chart camera out from the flight pose to its resting
+     * pose while the sensors container fades in over the flight view; closing
+     * runs the same path backwards from wherever the camera is.
+     * Returns false (nothing started) when there is no flight view to blend with.
+     */
+    beginTransition( closing ) {
+        if ( ! this.sensors.container || ! this.readFlightPose() ) {
+            return false;
+        }
+
+        if ( closing ) {
+            this._fixedPosition.copy( this.camera.position );
+            this._fixedQuaternion.copy( this.camera.quaternion );
+            this._fixedFov = this.camera.fov;
+        }
+        else {
+            this._fixedPosition.copy( this._homePosition );
+            this._fixedQuaternion.copy( this._homeQuaternion );
+            this._fixedFov = this._homeFov;
+        }
 
         this._transition = {
+            closing: !! closing,
             start: performance.now(),
-            fromFov: flight.fov || this._homeFov,
+            fromOpacity: closing ? this._opacity : 0,
+            toOpacity: closing ? 0 : 1,
         };
         this.setControlsEnabled( false );
-        this.applyOpenTransition( 0 );
+        this.applyTransition( 0 );
+        return true;
     }
 
     /**
      * Pose the camera and container for transition progress t (0 → 1).
      */
-    applyOpenTransition( t ) {
+    applyTransition( t ) {
+        const transition = this._transition;
         const eased = THREE.MathUtils.smoothstep( t, 0, 1 );
-        this.camera.position.lerpVectors( this._fromPosition, this._homePosition, eased );
-        this.camera.quaternion.slerpQuaternions( this._fromQuaternion, this._homeQuaternion, eased );
-        this.camera.fov = THREE.MathUtils.lerp( this._transition.fromFov, this._homeFov, eased );
+        this.readFlightPose();
+
+        // Open: flight → fixed pose. Close: fixed pose → flight.
+        const closing = transition.closing;
+        const fromPosition = closing ? this._fixedPosition : this._flightPosition;
+        const toPosition = closing ? this._flightPosition : this._fixedPosition;
+        const fromQuaternion = closing ? this._fixedQuaternion : this._flightQuaternion;
+        const toQuaternion = closing ? this._flightQuaternion : this._fixedQuaternion;
+        const fromFov = closing ? this._fixedFov : this._flightFov;
+        const toFov = closing ? this._flightFov : this._fixedFov;
+
+        this.camera.position.lerpVectors( fromPosition, toPosition, eased );
+        this.camera.quaternion.slerpQuaternions( fromQuaternion, toQuaternion, eased );
+        this.camera.fov = THREE.MathUtils.lerp( fromFov, toFov, eased );
         this.camera.updateProjectionMatrix();
-        this.sensors.container.style.opacity = String( eased );
+
+        this._opacity = THREE.MathUtils.lerp( transition.fromOpacity, transition.toOpacity, eased );
+        this.sensors.container.style.opacity = String( this._opacity );
     }
 
     /**
-     * Settle on the resting pose and hand the camera back to orbit controls.
+     * Drop any running transition and clear its container fade.
      */
-    endOpenTransition() {
+    cancelTransition() {
         this._transition = null;
+        this._opacity = 1;
+        if ( this.sensors.container ) {
+            this.sensors.container.style.opacity = '';
+        }
+    }
+
+    /**
+     * Put the camera back on its resting chart pose.
+     */
+    resetCamera() {
         this.camera.position.copy( this._homePosition );
         this.camera.quaternion.copy( this._homeQuaternion );
         this.camera.fov = this._homeFov;
         this.camera.updateProjectionMatrix();
-        if ( this.sensors.container ) {
-            this.sensors.container.style.opacity = '';
-        }
-        this.setControlsEnabled( this.sensors.open );
     }
 
     /**
-     * Advance the open transition; returns true while it still owns the camera.
+     * Advance the transition; returns true while it still owns the camera.
      */
-    updateOpenTransition() {
+    updateTransition() {
         if ( ! this._transition ) {
             return false;
         }
 
         const t = ( performance.now() - this._transition.start ) / OPEN_TRANSITION_MS;
-        if ( t >= 1 ) {
-            this.endOpenTransition();
+        if ( t < 1 ) {
+            this.applyTransition( t );
+            return true;
+        }
+
+        const closing = this._transition.closing;
+        this.cancelTransition();
+        if ( closing ) {
+            this.sensors.finishClose();
             return false;
         }
 
-        this.applyOpenTransition( t );
-        return true;
+        // Settle exactly on the resting pose and hand the camera to orbit controls.
+        this.resetCamera();
+        this.setControlsEnabled( this.sensors.open );
+        return false;
     }
 
 
@@ -176,7 +245,7 @@ export default class SensorsScene {
 
     updateControls() {
         // The transition owns the camera; orbit controls would snap it back to the target.
-        if ( this.updateOpenTransition() ) {
+        if ( this.updateTransition() ) {
             return;
         }
 

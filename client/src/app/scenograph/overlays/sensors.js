@@ -71,6 +71,11 @@ export default class Sensors {
             return;
         }
 
+        // Reopened mid close-fade: land the old close before starting afresh.
+        if ( this.scene.isClosing() ) {
+            this.finishClose();
+        }
+
         this.open = true;
         this.container.hidden = false;
         this.scene.setControlsEnabled( true );
@@ -80,7 +85,9 @@ export default class Sensors {
         this.contactBlips.resetGhostLayout();
         this.contactBlips.syncBlips();
         // After blips so the player's chart position is current for the camera start pose.
-        this.scene.beginOpenTransition();
+        if ( ! this.scene.beginTransition( false ) ) {
+            this.scene.resetCamera();
+        }
         this.contactsTable.syncContactsTable();
         this.selection.restoreSelectionOnOpen();
         this.scene.updateControls();
@@ -95,12 +102,30 @@ export default class Sensors {
     }
 
 
+    /**
+     * Pull the camera back to the flight view while fading out, then hide
+     * (see finishClose). Hides at once when there is no flight view to blend to.
+     */
     close() {
+        if ( this.scene.isClosing() ) {
+            return;
+        }
+
+        if ( this.open && this.scene.beginTransition( true ) ) {
+            return;
+        }
+
+        this.finishClose();
+    }
+
+
+    finishClose() {
         this.open = false;
         if ( this.container ) {
             this.container.hidden = true;
         }
-        this.scene.endOpenTransition();
+        this.scene.cancelTransition();
+        this.scene.resetCamera();
         this.scene.setControlsEnabled( false );
         // The selection keeps its uuid / mesh so reopen can restore the distance guide.
 
@@ -116,7 +141,7 @@ export default class Sensors {
 
 
     dispose() {
-        this.close();
+        this.finishClose();
         this.events.unbind();
 
         this.contactBlips.removeAllBlips();

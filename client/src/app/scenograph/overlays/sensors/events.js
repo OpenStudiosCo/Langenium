@@ -51,7 +51,7 @@ export default class SensorsEvents {
         };
 
         this._onPointerUp = ( event ) => {
-            if ( ! sensors.open || this._pointerMoved ) {
+            if ( ! sensors.open || this._pointerMoved || sensors.scene.isTransitioning() ) {
                 return;
             }
             // Click without drag selects a blip; drag is left to OrbitControls.

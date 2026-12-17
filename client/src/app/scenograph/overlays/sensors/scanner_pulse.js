@@ -111,6 +111,20 @@ export default class SensorsScannerPulse {
     }
 
     /**
+     * Whether any part of a ghost, given its chart position and extent, lies
+     * inside the area the pulse sweeps. Ghosts outside it are not scanned, so
+     * they are not shown.
+     */
+    covers( position, extent ) {
+        const playerBlip = this.sensors.chart.playerBlip;
+        if ( ! playerBlip ) {
+            return false;
+        }
+
+        return playerBlip.position.distanceTo( position ) - extent <= PULSE_REACH;
+    }
+
+    /**
      * Send a fresh pulse from the ship, e.g. as the chart opens.
      */
     restart() {

@@ -22,6 +22,9 @@ import * as THREE from 'three';
  * - Presence: the structure is at its most solid as the pulse crosses it, then
  *   fades toward see-through until the next pulse comes round.
  *
+ * Only the area the pulse sweeps has been scanned: ghosts fade out entirely
+ * beyond its reach.
+ *
  * Pulses overlap in time: a fragment the current front has not reached yet
  * remembers the previous pulse that did, so nothing pops when a new pulse
  * leaves the ship.
@@ -77,6 +80,8 @@ const ghostFragmentShader = /* glsl */ `
     const float SEE_THROUGH = 0.1;
     // Chart units either side of the front that flash as it crosses.
     const float FRONT_WIDTH = 0.25;
+    // Chart units over which a ghost dissolves at the edge of the scanned area.
+    const float EDGE_FADE = 2.0;
 
     float hash31( vec3 p ) {
         p = fract( p * 0.1031 );
@@ -153,7 +158,11 @@ const ghostFragmentShader = /* glsl */ `
         vec3 base = mix( colour, ELECTRIC, 0.5 );
         vec3 rgb = mix( base, ENERGISED, energy ) + ELECTRIC * rim * 0.4;
 
-        float alpha = visibility * ( opacity * ( 0.3 + 0.7 * body ) + rim * 0.35 );
+        // Nothing past the pulse's reach has been scanned. Fade rather than cut,
+        // so a structure straddling the edge dissolves instead of being sliced.
+        float scanned = 1.0 - smoothstep( pulseReach - EDGE_FADE, pulseReach, distanceFromShip );
+
+        float alpha = visibility * scanned * ( opacity * ( 0.3 + 0.7 * body ) + rim * 0.35 );
         gl_FragColor = vec4( rgb, clamp( alpha, 0.0, 1.0 ) );
     }
 `;

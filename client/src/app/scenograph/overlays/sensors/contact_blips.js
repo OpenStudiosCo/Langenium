@@ -348,6 +348,8 @@ export default class SensorsContactBlips {
 
                 const extent = this.resolveStructureGhostExtent( mesh, blip );
                 this.syncGhostMaterial( blip, extent );
+                // Only structures within the pulse's sweep have been scanned.
+                blip.visible = this.sensors.scannerPulse.covers( blip.position, extent );
             }
             else {
                 // Craft have no 3D mesh; the marker sits on the contact itself.

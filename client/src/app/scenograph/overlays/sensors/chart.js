@@ -1,6 +1,6 @@
 /***
  * @name            SensorsChart
- * @description     Sensors chart grid, player anchor, and view frustum
+ * @description     Sensors chart grid, player anchor, scanner range and view frustum
  * @namespace       l.scenograph.overlays.sensors.chart
  * @memberof        l.scenograph.overlays.sensors
  * @global
@@ -28,6 +28,7 @@ export default class SensorsChart {
     sensors;
     grid;
     playerBlip;
+    scannerRange;
     viewFrustum;
     viewFrustumGeom;
     viewFrustumLines;
@@ -197,7 +198,40 @@ export default class SensorsChart {
         this.playerBlip.position.set( 0, 0, 0 );
         this.playerBlip.userData.sensorsBlip = true;
         this.playerBlip.userData.isPlayer = true;
+        // Rides the blip so it stays centred on the player.
+        this.playerBlip.add( this.buildScannerRange() );
         return this.playerBlip;
+    }
+
+    /**
+     * Sphere of visibility: a unit sphere scaled each frame to the scanners'
+     * vision range, faintly filled with a wireframe so its volume reads.
+     */
+    buildScannerRange() {
+        this.scannerRange = new THREE.Group();
+        this.scannerRange.visible = false;
+
+        const geometry = new THREE.SphereGeometry( 1, 32, 16 );
+        this.scannerRange.add( new THREE.Mesh(
+            geometry,
+            new THREE.MeshBasicMaterial( {
+                color: COLOUR_VIEW,
+                transparent: true,
+                opacity: 0.06,
+                depthWrite: false,
+            } )
+        ) );
+        this.scannerRange.add( new THREE.LineSegments(
+            new THREE.WireframeGeometry( geometry ),
+            new THREE.LineBasicMaterial( {
+                color: COLOUR_VIEW,
+                transparent: true,
+                opacity: 0.22,
+                depthWrite: false,
+            } )
+        ) );
+
+        return this.scannerRange;
     }
 
     /**
@@ -248,6 +282,28 @@ export default class SensorsChart {
         this.viewFrustum.add( this.viewFrustumFarFill );
 
         return this.viewFrustum;
+    }
+
+
+    /**
+     * Player scanner vision range in world units (the sim's own value), or 0.
+     */
+    getScannerRange() {
+        const playerMesh = getPlayerMesh();
+        const actor = playerMesh && playerMesh.userData && playerMesh.userData.actor;
+        const vision = actor && actor.entity && actor.entity.vision;
+        return vision && vision.range > 0 ? vision.range : 0;
+    }
+
+
+    syncScannerRange() {
+        if ( ! this.scannerRange ) {
+            return;
+        }
+
+        const range = this.getScannerRange();
+        this.scannerRange.visible = range > 0;
+        this.scannerRange.scale.setScalar( Math.max( range * WORLD_SCALE, 1e-4 ) );
     }
 
 
@@ -325,12 +381,15 @@ export default class SensorsChart {
         }
 
         sensors.chart.syncViewFrustum();
+        sensors.chart.syncScannerRange();
     }
 
 
     dispose() {
         this.sensors.scene.disposeOwned( this.grid );
         this.sensors.scene.disposeOwned( this.viewFrustum );
+        this.sensors.scene.disposeOwned( this.scannerRange );
+        this.scannerRange = null;
         this.grid = null;
         this.viewFrustum = null;
         this.playerBlip = null;
